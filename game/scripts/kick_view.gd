@@ -208,7 +208,7 @@ static func _ball_from_behind(f: Field, far: float) -> void:
 	var tee := Vector2(PANEL.get_center().x, PANEL.end.y - 14)
 	if f.state == Field.SET or f.stage == Field.WAIT:
 		if f.hitter == null:
-			_ball(f, tee, 1.7, 0.0)
+			_ball(f, tee, _size(0), 0.0)
 		return
 	var reach := maxf(f.kick_far, 1.0)
 	# How far along it is: 1 is the goal posts, or the ground if it falls short.
@@ -232,10 +232,10 @@ static func _ball_from_behind(f: Field, far: float) -> void:
 				f.draw_circle(p, _size(b) * (6.5 - i * 0.5), Color(1, 0.93, 0.8, 0.15 - i * 0.013))
 	var at := _path(f, u, tee, end, goal, tilt, short)
 	if PANEL.has_point(at):
-		_ball(f, at, _size(u), gone * 0.9)
+		_ball(f, at, _size(u), gone * 0.5)
 
 static func _size(u: float) -> float:
-	return lerpf(1.7, 0.62, clampf(u, 0, 1)) * (1.0 - 0.5 * clampf(u - 1, 0, 1))
+	return lerpf(2.0, 0.8, clampf(u, 0, 1)) * (1.0 - 0.5 * clampf(u - 1, 0, 1))
 
 ## Where the ball is in the window. u is 1 at the posts.
 static func _path(f: Field, u: float, tee: Vector2, end: Vector2, goal: float, tilt: float, short: bool) -> Vector2:
@@ -248,22 +248,7 @@ static func _path(f: Field, u: float, tee: Vector2, end: Vector2, goal: float, t
 	return end + Vector2(tilt * more, more * 0.12)
 
 static func _ball(f: Field, at: Vector2, grow: float, spin: float) -> void:
-	f.draw_set_transform(at, spin, Vector2.ONE * grow)
-	var pts := PackedVector2Array()
-	var lit := PackedVector2Array()
-	for i in 24:   # pointed at both ends
-		var a := i * TAU / 24
-		var p := Vector2(sin(a) * absf(sin(a)) * 0.35 + sin(a) * 0.65, -cos(a))
-		pts.append(p * Vector2(6, 9.5))
-		lit.append(p * Vector2(3.6, 7) + Vector2(-1.3, -0.6))
-	f.draw_colored_polygon(pts, Color("#8f4a20"))
-	f.draw_colored_polygon(lit, Color("#bb6a34"))
-	for y in [-5.8, 5.8]:
-		f.draw_line(Vector2(-3.2, y), Vector2(3.2, y), Color(1, 1, 1, 0.9), 1.3)
-	f.draw_line(Vector2(0, -3.2), Vector2(0, 3.2), Color.WHITE, 1.1)
-	for y in [-2, 0, 2]:
-		f.draw_line(Vector2(-1.5, y), Vector2(1.5, y), Color.WHITE, 0.9)
-	f.draw_set_transform(Vector2.ZERO)
+	Field.football(f, at, grow, spin)
 
 # ------------------------------------------------------------------ punts and kickoffs
 

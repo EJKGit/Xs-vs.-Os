@@ -1757,10 +1757,14 @@ func _draw_ball() -> void:
 		var up := absf(cos((1 - hop) * PI * 2.5)) * hop
 		s.y -= up * 26
 		grow += up * 0.35
-	draw_set_transform(s, -0.6 + (hop * 14 if state == DEAD else 0.0), Vector2(1.5, 1) * grow)
-	draw_circle(Vector2.ZERO, 5, Color("#c9753d"))
-	draw_line(Vector2(-2.5, 0), Vector2(2.5, 0), Color.WHITE, 1.2)
-	draw_set_transform(Vector2.ZERO)
+	football(self, s, grow, hop * 14 if state == DEAD else 0.0)
+
+## The ball, the same everywhere it is shown.
+static func football(on: CanvasItem, at: Vector2, grow: float, turn := 0.0) -> void:
+	on.draw_set_transform(at, -0.6 + turn, Vector2(1.5, 1) * grow)
+	on.draw_circle(Vector2.ZERO, 5, Color("#c9753d"))
+	on.draw_line(Vector2(-2.5, 0), Vector2(2.5, 0), Color.WHITE, 1.2)
+	on.draw_set_transform(Vector2.ZERO)
 
 # ------------------------------------------------------------------ kicks
 # Punts and kickoffs are seen from the returner's side: he runs up, the ball comes down.
