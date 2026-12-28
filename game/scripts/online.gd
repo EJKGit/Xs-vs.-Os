@@ -279,7 +279,7 @@ func _guest_says(m: Dictionary) -> void:
 				main.go_live()
 		"boot":
 			if main.screen == main.KICK and not main.field.user_kicks:
-				main.field.aim = clampf(m.aim, -1, 1)
+				main.field.aim = clampf(m.aim, -4, 4)
 				main.field.power = clampf(m.power, 0, 1)
 				main._start_kick_play()
 		"timeout":

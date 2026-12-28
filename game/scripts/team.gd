@@ -71,8 +71,8 @@ const REACH := [-0.2, 0.5]          ## catching: extra yards of reach
 
 const REACH_FG := [50.0, 68.0]      ## leg: longest field goal in yards
 const LEG := [0.9, 1.08]            ## leg: punts and kickoffs
-const SWING := [1.25, 0.65]         ## kicker accuracy: how far the arrow swings
-const WOBBLE := [1.5, 0.1]          ## kicker accuracy: degrees a kick can drift
+const MISS := [135.0, 64.0]         ## kicker accuracy: how wide a mistimed kick goes
+const SWAY := [1.1, 0.15]          ## kicker accuracy: degrees the aim drifts while you line it up
 
 # Defense
 const CHASE := {"DL": [6.0, 6.0], "LB": [7.3, 8.4], "CB": [8.1, 9.1], "NB": [7.9, 8.9], "SF": [7.9, 8.9]}
@@ -178,11 +178,11 @@ func kick_reach() -> float:
 func kick_leg() -> float:
 	return _scale(LEG, skills.K.leg)
 
-func kick_swing() -> float:
-	return _scale(SWING, skills.K.aim)
+func kick_miss() -> float:
+	return _scale(MISS, skills.K.aim)
 
-func kick_wobble() -> float:
-	return _scale(WOBBLE, skills.K.aim)
+func kick_sway() -> float:
+	return _scale(SWAY, skills.K.aim)
 
 func scatter() -> float:
 	return _scale(SCATTER, skills.QB.accuracy)

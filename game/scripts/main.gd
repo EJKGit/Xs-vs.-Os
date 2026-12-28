@@ -58,8 +58,10 @@ The computer snaps by itself after a few seconds.
 
 const HELP_BOTH := """
 KICKS
-Space or click stops the aim, then the power. Field goals: stop the power in the green to have the distance.
-Punts: red reaches the end zone, which is a touchback. The small field shows where it will land.
+1. Aim with left and right, allowing for the wind. 2. Space or click starts the power, and again sets it.
+3. Press once more as the marker drops back to the white line. Early goes left, late goes right.
+Field goals: power in the green has the distance. In the red, any mistake is much worse.
+Punts: past the orange line is a touchback. The small field shows where it lands with no wind.
 4th down: K kicks, P punts. F: call a fair catch on a punt. Steer away from a kick to let it bounce.
 A very weak kickoff is an onside kick: your team can recover it after 10 yards.
 
@@ -94,6 +96,7 @@ var rival_used := [0, 0, 0, 0, 0]
 var guest_call := "man"
 var redo := false          ## picking again after a timeout
 var picking := 0.0         ## how long you have been picking a defense
+var breeze := Vector2.ZERO ## this game's wind, in mph
 var tap_side := 0          ## last direction tapped: -1 left, 1 right
 var tap_time := -9.0
 var now := 0.0
@@ -140,6 +143,7 @@ func _ready() -> void:
 				InputMap.action_add_event(a, e)
 	_build_ui()
 	field.play_over.connect(_on_play_over)
+	field.kicked.connect(_kick_ready)
 	show_title()
 
 # ------------------------------------------------------------------ interface
@@ -552,6 +556,7 @@ func start_game() -> void:
 		field.them = null
 		rival = Computer.build_team(Computer.FULL_GAME_POINTS)
 	game = Game.new(quarter_length)
+	breeze = Vector2.from_angle(randf() * TAU) * randf_range(2, 14)
 	if online():
 		game.names = ["You", "Opponent"]
 	rival_used = [0, 0, 0, 0, 0]
@@ -765,17 +770,30 @@ func start_kick(what: String, yours: bool) -> void:
 		else:
 			plan = Field.computer_plan(kind, true, 113 - line, game != null and game.computer_onside())
 	field.setup_kick(kind, line, yours, null if kind == "goal" else (rival if yours else team), plan, team if yours else rival)
+	if yours or online():   # the computer already allowed for it
+		field.wind = _wind()
 	screen = KICK
 	snap_timer = 1.5
 	if hosting():
 		link.line_up()
 
+## Each game has its own wind, and it shifts a little from kick to kick. Testing changes it every time.
+func _wind() -> Vector2:
+	if game == null:
+		breeze = Vector2.from_angle(randf() * TAU) * randf_range(0, 16)
+	return (breeze + Vector2(randfn(0, 1.5), randfn(0, 1.5))).limit_length(18)
+
 func _press_kick() -> void:
-	if field.user_kicks and field.press_meter():
-		if guest():
-			link.send({"t": "boot", "aim": field.aim, "power": field.power})
-		else:
-			_start_kick_play()
+	if field.user_kicks:
+		field.press_meter()
+
+func _kick_ready() -> void:
+	if screen != KICK:
+		return
+	if guest():
+		link.send({"t": "boot", "aim": field.aim, "power": field.power})
+	else:
+		_start_kick_play()
 
 func _start_kick_play() -> void:
 	screen = LIVE
