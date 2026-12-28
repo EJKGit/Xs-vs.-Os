@@ -62,8 +62,8 @@ const SPREAD := 20.0            ## how far to each side a punt or kickoff target
 const CLEAN := 0.02             ## power this close to the target gets extra hang time
 const FLOAT := {"wide": [8.5, 6.3], "tall": [1.0, 0.72], "speed": [1.0, 0.8], "pull": [5.8, 9.4]}   ## how the target floats, by kicker accuracy 0 and 5
 const GOAL_DRIFT := 1.25         ## the target moves this much faster on field goals
-const WIND_CARRY := 0.009      ## share of distance each mph behind or against you adds or takes
-const WIND_PUSH := 0.45         ## yards a 1 mph crosswind moves a 45-yard kick
+const WIND_CARRY := 0.004      ## share of distance each mph behind or against you adds or takes
+const WIND_PUSH := 0.18         ## yards a 1 mph crosswind moves a 45-yard kick
 const SPECIAL_HOLD := 0.6       ## how long blocks last on returns. Lower = longer
 
 # --- RPO ---
@@ -186,6 +186,7 @@ var kick_spot := Vector2.ZERO   ## where the ball is kicked from
 var kick_time := 1.2        ## when it is kicked, after the snap
 var hang := 3.0
 var fair := false           ## the returner waved for a fair catch
+var still := 0.0            ## how long a loose punt has sat there
 var leave_it := false       ## the returner lets it bounce
 var roll := Vector2.ZERO
 var post_glow := 0.0
@@ -1793,6 +1794,7 @@ func setup_kick(what: String, line: float, yours: bool, returners: Team = null, 
 	power = plan.get("power", 0.0)
 	fair = false
 	leave_it = false
+	still = 0
 	post_glow = 0
 	known = 0
 	carrier = null
@@ -1938,7 +1940,7 @@ func _float_target(dt: float) -> void:
 ## The power that sends a punt or kickoff exactly as far as the target.
 func power_for(far: float) -> float:
 	var full := far / kick_leg / (1 + wind.y * WIND_CARRY)
-	return clampf((full - 26) / 34 if kick == "punt" else (full - 11) / 66, 0, 1)
+	return clampf((full - 26) / 34 if kick == "punt" else (full - 13.5) / 63.5, 0, 1)
 
 ## Power is set, so away it goes. Too hard and it hooks one way or the other.
 func _swing() -> void:
@@ -1987,7 +1989,7 @@ func kick_yards(p: float) -> float:
 			return kick_reach * p * help
 		"punt":
 			return (26 + 34 * p) * kick_leg * help
-	return (11 + 66 * p) * kick_leg * help
+	return (13.5 + 63.5 * p) * kick_leg * help
 
 ## Where a kick is after going this many yards. The wind pushes it more and more.
 func _flown(yards: float) -> Vector2:
@@ -2148,7 +2150,9 @@ func _kick_ball(dt: float) -> void:
 		var first := _nearest(guys.filter(func(g): return g.stun <= 0), ball)
 		if first.pos.distance_to(ball) < 1.1:
 			if not first.off:
-				if kick == "punt":
+				if kick == "punt":   # it stops at his feet
+					ball_vel = Vector2.ZERO
+					hop = 0
 					_end("downed", ball.y, "Downed")
 				elif kick_spot.y - ball.y >= 9:
 					taker = null
@@ -2162,7 +2166,9 @@ func _kick_ball(dt: float) -> void:
 			if kick == "kickoff" or steered(first):
 				_field_it(first)
 				return
-		if roll == Vector2.ZERO and kick == "punt":
+		still = still + dt if roll == Vector2.ZERO else 0.0
+		if still > 4 and kick == "punt":   # nobody came for it
+			ball_vel = Vector2.ZERO
 			_end("downed", ball.y, "Downed")
 
 ## Whoever is receiving the kick now controls g.
