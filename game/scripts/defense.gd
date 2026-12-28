@@ -129,7 +129,7 @@ static func _across(p: Vector2, y: float) -> Vector2:
 	return Vector2(p.x * 0.97 if absf(p.x) > 7 else signf(p.x + 0.01) * 7.5, y)
 
 ## Guesses from the situation and from how often you have run the ball so far.
-static func choose(down: int, need: float, runs: float, passes: float) -> String:
+static func choose(down: int, need: float, runs: float, passes: float, style := {}) -> String:
 	var run_share: float = (runs + 1.5) / (runs + passes + 3.0)
 	var odds := {"man": 2.6, "zone": 2.4, "cover 2": 1.6, "cover 4": 0.8, "blitz": 1.5, "double blitz": 0.4, "press": 1.1, "run": 7.0 * run_share * run_share}
 	if need <= 3:
@@ -138,6 +138,8 @@ static func choose(down: int, need: float, runs: float, passes: float) -> String
 		odds.run *= 0.15
 		odds.zone *= 1.5
 		odds["cover 4"] *= 2.0
+	for k in odds:
+		odds[k] *= style.get(k, 1.0)
 	var pick: float = randf() * odds.values().reduce(func(a, b): return a + b)
 	for k in odds:
 		pick -= odds[k]

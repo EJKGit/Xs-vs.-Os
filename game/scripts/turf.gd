@@ -3,11 +3,12 @@ class_name Turf
 
 const GRASS := [Color("#28573f"), Color("#235039")]     ## mowed stripes
 const OUTSIDE := Color("#16302a")
-const THEIRS := Color("#2d6485")
+const BLUE := Color("#2d6485")
 const OURS := Color("#8a4040")
 const LINE := Color(1, 1, 1, 0.62)
 const GOLD := Color("#f2c94c")
 
+static var theirs := BLUE      ## the other end zone, in that team's color
 static var grain: ImageTexture
 static var shade: GradientTexture2D
 
@@ -42,8 +43,8 @@ static func paint(f: Field) -> void:
 	var low := int(floor((f.cam - 24) / 5.0)) * 5
 	for y in range(maxi(low, 0), mini(low + 55, 100), 5):
 		f._band(y, y + 5, GRASS[(y / 5) % 2])
-	_end_zone(f, 100, 110, OURS if f.flip else THEIRS, "O" if f.flip else "X")
-	_end_zone(f, -10, 0, THEIRS if f.flip else OURS, "X" if f.flip else "O")
+	_end_zone(f, 100, 110, OURS if f.flip else theirs, "O" if f.flip else "X")
+	_end_zone(f, -10, 0, theirs if f.flip else OURS, "X" if f.flip else "O")
 	var scroll := fposmod(f.cam * Field.PX * (-1 if f.flip else 1), 256.0)
 	f.draw_texture_rect_region(grain, Rect2(Vector2.ZERO, view), Rect2(Vector2(0, -scroll), view))
 	_sidelines(f)

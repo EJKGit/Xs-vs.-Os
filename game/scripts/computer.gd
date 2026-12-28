@@ -68,7 +68,7 @@ class Notes:
 		return clampf(1.0 + (t[1] / t[0] - 5.0) * 0.09, 0.45, 1.9) if t[0] > 0 else 1.0
 
 ## A sensible team that is a little different each time.
-static func build_team(points := POINTS) -> Team:
+static func build_team(points := POINTS, most := 4) -> Team:
 	var t := Team.new()
 	t.cap = points
 	for id in ["L1", "L2", "L3", "L4", "L5"]:
@@ -83,15 +83,16 @@ static func build_team(points := POINTS) -> Team:
 	while t.left() > 0:
 		var id: String = Team.ROSTER.pick_random()
 		var s: String = t.skills[id].keys().pick_random()
-		if t.skills[id][s] < 4:
+		if t.skills[id][s] < most:
 			t.put(id, s, t.skills[id][s] + 1)
 	return t
 
+## style: what this team likes to do, from Season.RIVALS.
 ## hurry: it is behind and short on time. milk: it is ahead and wants the clock to run.
-static func choose(team: Team, down: int, need: float, to_goal: float, notes: Notes = null, hurry := false, milk := false) -> Dictionary:
+static func choose(team: Team, down: int, need: float, to_goal: float, notes: Notes = null, hurry := false, milk := false, style := {}) -> Dictionary:
 	if notes == null:
 		notes = Notes.new()
-	var run_odds := 0.44
+	var run_odds: float = 0.44 + style.get("run_more", 0.0)
 	if need <= 2:
 		run_odds = 0.62
 	elif need >= 7 and down >= 3:
@@ -127,7 +128,7 @@ static func choose(team: Team, down: int, need: float, to_goal: float, notes: No
 					w = 0.0
 		if p.get("short", false):
 			w *= 1.6 if need <= 2 or to_goal <= 5 else 0.05
-		w *= notes.trust(i) * randf()
+		w *= notes.trust(i) * randf() * (style.get(p.type, 1.0) if kind == "pass" else 1.0)
 		if w > top:
 			top = w
 			best = i

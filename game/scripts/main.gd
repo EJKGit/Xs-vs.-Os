@@ -2,7 +2,7 @@ extends Node2D
 ## Runs the game: title, teams, plays, then one drive or a full game. Each play itself runs in field.gd.
 
 enum { TITLE, BUILD, SKETCH, PICK, SETUP, KICK, LIVE, RESULT, OVER }
-enum { OFFENSE, DEFENSE, FULL, ONLINE }
+enum { OFFENSE, DEFENSE, FULL, ONLINE, SEASON }
 
 const TEST_LINE := 40.0    ## where every play starts in testing
 const RESULT_TIME := 1.8   ## seconds before the next play menu
@@ -58,20 +58,18 @@ The computer snaps by itself after a few seconds.
 
 const HELP_BOTH := """
 KICKS
-1. Aim with left and right, allowing for the wind. 2. Space or click starts the power, and again sets it.
-3. Press once more as the marker drops back to the white line. Early goes left, late goes right.
-Field goals: power in the green has the distance. In the red, any mistake is much worse.
-Punts: past the orange line is a touchback. The small field shows where it lands with no wind.
+1. The target floats around. Space or click locks it and starts the power. Allow for the wind.
+2. Press again to set the power. Field goals: green clears the bar. Punts and kickoffs: stop on the gold line to reach the target. Red: any mistake is much worse.
+3. Press once more as the marker drops back to the white line. Early goes left, late goes right. A clean punt or kickoff hangs longer. Past the orange line, a punt is a touchback.
 4th down: K kicks, P punts. F: call a fair catch on a punt. Steer away from a kick to let it bounce.
-A very weak kickoff is an onside kick: your team can recover it after 10 yards.
-
-T: timeout, three each half. Before the snap, it lets you pick again. Between plays, it stops the clock.
+A kickoff with almost no power is an onside kick.
+T: timeout, three each half. Before the snap, it lets you pick again.
 Clock: NFL rules. It stops for incomplete passes, scores, turnovers and the two-minute warning. Out of bounds stops it briefly, or until the snap in the last 2:00 of the 2nd quarter and 5:00 of the 4th.
 You have 40 seconds to snap, or 25 after a stoppage. Overtime: both teams get the ball, then the next score wins.
 Interceptions are live. Yours: run it back. Theirs: tackle him. Tab takes the closest man, Space dives.
-Online: make a room and give the other player the code. You both pick, then play it live.
-Enter: skip ahead after a play.
-Point at a player before the snap to see his name and skills.
+Season: 16 teams, from one star to five. Division winners and the next four best make the playoffs. Games earn skill points.
+Online: make a room and give the other player the code.
+Enter: skip ahead after a play. Point at a player before the snap to see his skills.
 Bottom bar: full means tackled. A longer bar is a stronger runner.
 Blue line: start of the play. Yellow line: first down."""
 
@@ -89,6 +87,8 @@ var last_call := "man"     ## the last defense you picked
 var notes: Computer.Notes  ## what the computer has learned about your defense
 var quarter_length := 180.0
 var kicking := ""          ## the kick being played: goal, extra, punt, kickoff or empty
+var season: Season
+var style := {}            ## what the team you are playing likes to call
 var link: Online           ## the other player, in an online game
 var rival_defense: Team
 var rival_plays: Array = []
@@ -278,11 +278,11 @@ func toggle_help() -> void:
 	quit.visible = screen != TITLE
 	var defending := not on_offense and screen >= PICK
 	if screen == BUILD:
-		defending = page.team == my_defense
+		defending = page is TeamScreen and page.team == my_defense
 	# Two columns: team, drawing and kicks on the left, playing and the clock on the right.
 	var side := HELP_DEFENSE if defending else HELP_OFFENSE
 	var cut := side.find("PLAYING")
-	var end := HELP_BOTH.find("T: timeout")
+	var end := HELP_BOTH.find("4th down:")
 	help_text.text = side.left(cut) + HELP_BOTH.left(end).strip_edges()
 	help_more.text = side.substr(cut) + "\n" + HELP_BOTH.substr(end)
 	help.visible = not help.visible
@@ -464,6 +464,9 @@ func _begin(what: int, minutes: int) -> void:
 	mode = what
 	if minutes > 0:
 		quarter_length = minutes * 60.0
+	if mode == SEASON:
+		_open_season(minutes > 0)
+		return
 	if mode == DEFENSE:
 		build_defense()
 	else:
@@ -471,6 +474,13 @@ func _begin(what: int, minutes: int) -> void:
 
 func show_title() -> void:
 	_unlink()
+	if season:   # back to your usual team
+		season = null
+		team = null
+		my_defense = null
+		plays = []
+	style = {}
+	Turf.theirs = Turf.BLUE
 	game = null
 	screen = TITLE
 	_close()
@@ -486,16 +496,23 @@ func build_team() -> void:
 	if team == null:
 		team = Team.new()
 		plays = _load_team(SAVE, team).get("plays", [])
-	_team_page(team, draw_plays, func():
+	_set_caps()
+	var between := season_ready()
+	_team_page(team, _season_page if between else draw_plays, func():
 		team = Team.new()
-		plays = []
-		build_team())
+		if not between:
+			plays = []
+		build_team(), "Done" if between else "Draw your plays")
 
 func build_defense() -> void:
 	if my_defense == null:
 		my_defense = Team.new(true)
 		_load_team(DEFENSE_SAVE, my_defense)
+	_set_caps()
 	_team_page(my_defense, func():
+		if mode == SEASON:
+			_season_page()
+			return
 		_save_team(DEFENSE_SAVE, my_defense, [])
 		if mode == ONLINE:
 			_go_online()
@@ -504,13 +521,13 @@ func build_defense() -> void:
 		else:
 			start_defense(), func():
 		my_defense = Team.new(true)
-		build_defense())
+		build_defense(), "Done" if mode == SEASON else "Start")
 
-func _team_page(t: Team, next: Callable, reset: Callable) -> void:
+func _team_page(t: Team, next: Callable, reset: Callable, next_text: String) -> void:
 	screen = BUILD
 	field.clear()
 	field.look_at_yard(50)
-	var p := TeamScreen.new(t)
+	var p := TeamScreen.new(t, next_text)
 	p.done.connect(next)
 	p.cleared.connect(reset)
 	_open(p)
@@ -537,6 +554,15 @@ func draw_plays() -> void:
 
 func _drawn(p: DrawScreen) -> void:
 	plays = p.plays
+	if mode == SEASON:
+		if game:
+			season.keep(team, my_defense, plays)
+			_second_half()
+		elif season_ready():
+			_season_page()
+		else:
+			build_defense()
+		return
 	_save_team(SAVE, team, plays)
 	if mode == OFFENSE:
 		start_drive()
@@ -544,6 +570,52 @@ func _drawn(p: DrawScreen) -> void:
 		_second_half()
 	else:
 		build_defense()
+
+# ------------------------------------------------------------------ the season
+
+## Goes back to your season, or starts a new one with your usual team filled in.
+func _open_season(fresh: bool) -> void:
+	team = null
+	my_defense = null
+	plays = []
+	season = null if fresh else Season.load_saved()
+	if season:
+		quarter_length = season.length
+		team = _unpack(season.offense, Team.new())
+		my_defense = _unpack(season.defense, Team.new(true))
+		plays = season.plays
+		_season_page()
+		return
+	season = Season.new()
+	season.start(quarter_length)
+	build_team()
+
+## Your season team is complete, so its pages lead back to the season.
+func season_ready() -> bool:
+	return season != null and not season.offense.is_empty()
+
+## Points you have earned this season count on both sides of the ball.
+func _set_caps() -> void:
+	var extra := season.extra if season else 0
+	if team:
+		team.cap = Team.OFFENSE_POINTS + extra
+	if my_defense:
+		my_defense.cap = Team.DEFENSE_POINTS + extra
+
+func _season_page() -> void:
+	season.keep(team, my_defense, plays)
+	_set_caps()
+	screen = BUILD
+	field.clear()
+	var p := SeasonScreen.new(season, [team.left(), my_defense.left()])
+	p.play.connect(start_game)
+	p.leave.connect(show_title)
+	p.edit.connect(func(what: String): {"offense": build_team, "plays": draw_plays, "defense": build_defense}[what].call())
+	p.restart.connect(func():
+		Season.erase()
+		show_title()
+		page.new_season())
+	_open(p)
 
 # ------------------------------------------------------------------ the full game
 
@@ -554,11 +626,23 @@ func start_game() -> void:
 		field.them = Field.Human.new()
 	else:
 		field.them = null
-		rival = Computer.build_team(Computer.FULL_GAME_POINTS)
+		if season:
+			var foe := season.opponent()
+			var r := season.rival(foe)
+			rival = _unpack(season.teams[foe].offense, Team.new())
+			rival_defense = _unpack(season.teams[foe].defense, Team.new(true))
+			rival.pace = Season.PACE[r.stars - 1]
+			rival_defense.pace = rival.pace
+			style = r.style
+			Turf.theirs = r.color
+		else:
+			rival = Computer.build_team(Computer.FULL_GAME_POINTS)
 	game = Game.new(quarter_length)
 	breeze = Vector2.from_angle(randf() * TAU) * randf_range(2, 14)
 	if online():
 		game.names = ["You", "Opponent"]
+	elif season:
+		game.names = ["You", season.rival(season.opponent()).name]
 	rival_used = [0, 0, 0, 0, 0]
 	notes = Computer.Notes.new()
 	redo = false
@@ -629,6 +713,12 @@ func _final() -> void:
 	var won: bool = game.score[0] > game.score[1]
 	banner.text = "\n%s\n%d - %d" % (["You win!" if won else "You lose"] + game.score)
 	_clear_menu(290)
+	if season:
+		season.finish_game(game.score[0], game.score[1])
+		season.save()
+		game = null
+		_button("Continue", _season_page)
+		return
 	game = null
 	_button("Play Again", _ready_for_more if online() else start_game)
 	_button("Change Teams", build_team, false)
@@ -791,7 +881,7 @@ func _kick_ready() -> void:
 	if screen != KICK:
 		return
 	if guest():
-		link.send({"t": "boot", "aim": field.aim, "power": field.power})
+		link.send({"t": "boot", "aim": field.aim, "power": field.power, "loft": field.loft, "clean": field.clean})
 	else:
 		_start_kick_play()
 
@@ -904,7 +994,7 @@ func show_plays() -> void:
 			return
 		if game.computer_timeout():
 			game.timeout(1)
-			return _announce("Timeout, Computer")
+			return _announce("Timeout, " + game.names[1])
 		if on_offense and game.converting:
 			return _show_conversion()
 		if not on_offense and _computer_special():
@@ -950,7 +1040,7 @@ func _show_calls() -> void:
 	picking = 0.0
 	if not online() and (not redo or randf() > SAME_PLAY):
 		rival_play = Computer.choose(rival, down, sticks - los, 100 - los, notes,
-			game != null and game.computer_hurries(), game != null and game.computer_milks())
+			game != null and game.computer_hurries(), game != null and game.computer_milks(), style)
 	field.secret = not redo
 	field.known = 0.0
 	field.choosing = true
@@ -1000,9 +1090,9 @@ func choose_play(i: int) -> void:
 	current = i
 	field.known = minf(used[i] * 0.18, 0.7)
 	if not redo or randf() > SAME_PLAY:
-		their_call = Defense.choose(down, sticks - los, runs, passes)
+		their_call = Defense.choose(down, sticks - los, runs, passes, style)
 	field.user_offense = true
-	field.setup(team, plays[i], their_call, los, sticks)
+	field.setup(team, plays[i], their_call, los, sticks, rival_defense if season else null)
 	screen = SETUP
 	_clear_menu()
 
@@ -1194,6 +1284,11 @@ func _key(k: int) -> void:
 			if k in [KEY_ENTER, KEY_KP_ENTER] and menu.visible:
 				if link:
 					pass   # online, use the buttons
+				elif season:
+					if game:
+						_second_half()
+					else:
+						_season_page()
 				elif mode == FULL:
 					if game:
 						_second_half()

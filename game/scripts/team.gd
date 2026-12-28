@@ -69,10 +69,9 @@ const DROPS := [1.7, 0.25]          ## catching: how often he drops a hard one
 const WON := [1.3, 0.6]             ## catching: how often a defender on him breaks it up
 const REACH := [-0.2, 0.5]          ## catching: extra yards of reach
 
-const REACH_FG := [50.0, 68.0]      ## leg: longest field goal in yards
+const REACH_FG := [54.0, 72.0]      ## leg: how far a kick flies. The longest field goal is about 4 yards less
 const LEG := [0.9, 1.08]            ## leg: punts and kickoffs
 const MISS := [135.0, 64.0]         ## kicker accuracy: how wide a mistimed kick goes
-const SWAY := [1.1, 0.15]          ## kicker accuracy: degrees the aim drifts while you line it up
 
 # Defense
 const CHASE := {"DL": [6.0, 6.0], "LB": [7.3, 8.4], "CB": [8.1, 9.1], "NB": [7.9, 8.9], "SF": [7.9, 8.9]}
@@ -128,6 +127,8 @@ func put(id: String, skill: String, points: int) -> void:
 static func _scale(pair: Array, points: int) -> float:
 	return lerpf(pair[0], pair[1], points / float(MOST))
 
+var pace := 1.0     ## season teams with more stars are a touch faster, and with fewer, slower
+
 func speed(id: String) -> float:
 	return 5.6 if kinds[id] == "OL" else _scale(RUN_SPEED[kinds[id]], skills[id].speed)
 
@@ -180,9 +181,6 @@ func kick_leg() -> float:
 
 func kick_miss() -> float:
 	return _scale(MISS, skills.K.aim)
-
-func kick_sway() -> float:
-	return _scale(SWAY, skills.K.aim)
 
 func scatter() -> float:
 	return _scale(SCATTER, skills.QB.accuracy)

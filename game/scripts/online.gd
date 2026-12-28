@@ -281,6 +281,8 @@ func _guest_says(m: Dictionary) -> void:
 			if main.screen == main.KICK and not main.field.user_kicks:
 				main.field.aim = clampf(m.aim, -4, 4)
 				main.field.power = clampf(m.power, 0, 1)
+				main.field.loft = clampf(m.get("loft", 6.0), 0, 14)
+				main.field.clean = m.get("clean", false)
 				main._start_kick_play()
 		"timeout":
 			main.timeout_by(1)

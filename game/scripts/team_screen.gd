@@ -13,9 +13,11 @@ var team: Team
 var rows: Array[HBoxContainer] = []
 var points: Label
 var go: Button
+var next_text := ""
 
-func _init(t: Team) -> void:
+func _init(t: Team, next: String) -> void:
 	team = t
+	next_text = next
 
 func _ready() -> void:
 	size = Vector2(1280, 720)
@@ -32,7 +34,7 @@ func _ready() -> void:
 	wipe.position = Vector2(1122, 622)
 	wipe.size = Vector2(120, 54)
 	add_child(wipe)
-	go = UI.button("Start" if team.order == Team.DEFENDERS else "Draw your plays", func(): done.emit())
+	go = UI.button(next_text, func(): done.emit())
 	go.position = Vector2(500, 622)
 	go.size = Vector2(280, 54)
 	add_child(go)

@@ -59,7 +59,7 @@ func _add(text: String, action: Callable, lit := false) -> Button:
 func main_choices() -> void:
 	_clear()
 	_add("Online", chosen.emit.bind(3, 0), true)
-	_add("Solo", _lengths)
+	_add("Solo", _solo)
 	_add("Testing", _testing)
 	_add("How to Play", help.emit)
 
@@ -70,7 +70,21 @@ func _testing() -> void:
 	_add("Defense", chosen.emit.bind(1, 0), true)
 	_add("Back", main_choices)
 
-func _lengths() -> void:
+func _solo() -> void:
+	_clear()
+	_add("Single Game", _lengths.bind(2), true)
+	_add("Season", func():
+		if Season.exists():
+			chosen.emit(4, 0)
+		else:
+			_lengths(4), true)
+	_add("Back", main_choices)
+
+func new_season() -> void:
+	_lengths(4)
+
+## Quarter length, for a single game (2) or a new season (4).
+func _lengths(what: int) -> void:
 	_clear()
 	UI.label(list, "Minutes per quarter", 17, Rect2(), HORIZONTAL_ALIGNMENT_LEFT)
 	var row := HBoxContainer.new()
@@ -79,11 +93,11 @@ func _lengths() -> void:
 	for n in [2, 3, 5, 10, 15]:
 		var b := UI.button(str(n), func():
 			length = n * 60.0
-			_lengths(), 20, n * 60.0 == length)
+			_lengths(what), 20, n * 60.0 == length)
 		b.custom_minimum_size = Vector2(57, 56)
 		row.add_child(b)
-	_add("Play", func(): chosen.emit(2, roundi(length / 60)), true)
-	_add("Back", main_choices)
+	_add("Play" if what == 2 else "Start Season", func(): chosen.emit(what, roundi(length / 60)), true)
+	_add("Back", _solo)
 
 func _process(delta: float) -> void:
 	time += delta

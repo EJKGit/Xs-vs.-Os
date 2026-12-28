@@ -53,12 +53,16 @@ const MOTION_SNAP := 4.2        ## the ball is snapped when the man in motion is
 # --- Kicks ---
 const POST := 3.1               ## half the width of the goal posts
 const AIM := {"goal": 12.0, "punt": 32.0, "kickoff": 17.0}      ## how far you can aim to a side, in degrees
-const AIM_SPEED := {"goal": 9.0, "punt": 26.0, "kickoff": 15.0} ## degrees per second while you steer
 const POWER_TIME := 0.85        ## seconds for the power bar to fill, and to fall back
 const STRIKE := 0.14            ## where on the bar the third press belongs
 const PERFECT := 0.014          ## seconds off that still count as perfect
 const TOO_HARD := 0.92          ## past this, mistakes get much bigger
 const HARD_MISS := 1.7
+const CROSSBAR := 3.33          ## yards off the ground
+const DROP := 0.9               ## a kick that barely gets there is coming down: height for each spare yard
+const SPREAD := 20.0            ## how far to each side a punt or kickoff target floats, in yards
+const CLEAN := 0.03             ## a strike this close gets extra hang time
+const FLOAT := {"wide": [6.5, 4.6], "tall": [1.0, 0.72], "speed": [1.0, 0.72]}   ## how the target floats, by kicker accuracy 0 and 5
 const WIND_PUSH := 0.30         ## yards a 1 mph crosswind moves a 45-yard kick
 const SPECIAL_HOLD := 0.6       ## how long blocks last on returns. Lower = longer
 
@@ -188,11 +192,16 @@ var post_glow := 0.0
 var kick_reach := 60.0      ## longest field goal, at full power. From the kicker's leg
 var kick_leg := 1.0         ## the same for punts and kickoffs, as a multiple
 var kick_miss := 65.0       ## degrees a kick goes wide for each second the strike is off
-var kick_sway := 0.5        ## degrees the aim drifts around while you line it up
 var wind := Vector2.ZERO    ## in mph, as the kicker sees it: x to his right, y behind him
 var kick_dir := 0.0         ## the kick on its way: angle and distance
 var kick_far := 0.0
-var steer := 0.0            ## where you are aiming, before the sway
+var loft := 6.0             ## how high you aimed at the posts, in yards
+var mark_far := 45.0        ## how far away the target you locked is, on a punt or kickoff
+var clean := false          ## struck well enough to hang
+var cross := 0.0            ## how high the ball really is when it gets there
+var kick_skill := 0.4       ## kicker accuracy, 0 to 1
+var sure := false           ## a computer kick that is meant to go in
+var drift_start := Vector2.ZERO
 var strike := 0.0           ## seconds your third press was off. Early is negative
 var strike_time := 0.0      ## keeps the result on screen
 var marker := 0.0           ## the bar's marker on its way back down
@@ -292,7 +301,7 @@ func setup(your_team: Team, play: Dictionary, call_name: String, line: float, st
 	var origin := Vector2(MID, los)
 	for id in Team.ORDER:
 		var i := Team.CATCHERS.find(id)
-		var g := _make(id, team.kinds[id], true, origin + (play.spots[i] if i >= 0 else Team.SPOTS[id]), team.speed(id))
+		var g := _make(id, team.kinds[id], true, origin + (play.spots[i] if i >= 0 else Team.SPOTS[id]), team.speed(id) * team.pace)
 		g.toughness = team.toughness(id)
 		g.power_points = team.points(id, "strength")
 		g.quick_points = team.points(id, "speed")
@@ -309,7 +318,7 @@ func setup(your_team: Team, play: Dictionary, call_name: String, line: float, st
 		var p: Vector2 = origin + men[id][0]
 		p.y = minf(p.y, 108.0)
 		p.x = clampf(p.x, 1, WIDTH - 1)
-		var g := _make(id, kind, false, p, xs.value(Team.CHASE[kind], id, "speed"))
+		var g := _make(id, kind, false, p, xs.value(Team.CHASE[kind], id, "speed") * xs.pace)
 		g.job = men[id][1]
 		g.react = Defense.READS[kind]
 		g.power = Defense.TACKLE_POWER[kind] * xs.value(Team.TACKLE, id, "tackling")
@@ -1759,8 +1768,11 @@ func setup_kick(what: String, line: float, yours: bool, returners: Team = null, 
 	kick_reach = kicker.kick_reach() if kicker else 60.0
 	kick_leg = kicker.kick_leg() if kicker else 1.0
 	kick_miss = kicker.kick_miss() if kicker else 65.0
-	kick_sway = kicker.kick_sway() if kicker else 0.5
-	steer = 0
+	kick_skill = kicker.points("K", "aim") / 5.0 if kicker else 0.4
+	loft = plan.get("loft", 6.0)
+	clean = plan.get("clean", randf() < 0.4)
+	sure = plan.get("good", false)
+	drift_start = Vector2(randf(), randf()) * TAU
 	strike = 0
 	strike_time = 0
 	kick = what
@@ -1879,6 +1891,29 @@ func press_meter() -> void:
 		3:
 			_strike((STRIKE - marker) * POWER_TIME)
 
+## The target drifts left, right, up and down by itself until you press.
+func _float_target() -> void:
+	var t := meter_time * lerpf(FLOAT.speed[0], FLOAT.speed[1], kick_skill)
+	var side := sin(t * 2.7 + drift_start.x) * 0.75 + sin(t * 4.3 + drift_start.y) * 0.25
+	var rise := sin(t * 3.6 + drift_start.y) * 0.75 + sin(t * 2.1 + drift_start.x) * 0.25
+	if kick == "goal":
+		aim = lerpf(FLOAT.wide[0], FLOAT.wide[1], kick_skill) * side / AIM.goal
+		var top := KickView.highest(110 - kick_spot.y)
+		loft = (top + 0.6) / 2 + (top - 0.6) / 2 * lerpf(FLOAT.tall[0], FLOAT.tall[1], kick_skill) * rise
+		return
+	# Somewhere on the field he can reach.
+	var near := 34.0 if kick == "punt" else 50.0
+	var deep := minf(kick_yards(0.95), kick_spot.y + (3.0 if kick == "punt" else 6.0))
+	var ahead := lerpf(minf(near, deep - 8), deep, rise * 0.5 + 0.5)
+	var across := side * SPREAD
+	aim = rad_to_deg(atan2(across, ahead)) / AIM[kick]
+	mark_far = Vector2(across, ahead).length()
+
+## The power that sends a punt or kickoff exactly as far as the target.
+func power_for(far: float) -> float:
+	var full := far / kick_leg / (1 + wind.y * 0.006)
+	return clampf((full - 26) / 34 if kick == "punt" else (full - 11) / 66, 0, 1)
+
 func _set_power() -> void:
 	marker = power
 	if power < STRIKE + 0.12:   # a tap, like an onside kick
@@ -1891,6 +1926,7 @@ func _strike(off: float) -> void:
 	meter = 0
 	strike = off
 	strike_time = 2.0
+	clean = absf(off) <= CLEAN
 	var wide := signf(off) * maxf(0, absf(off) - PERFECT) * kick_miss * (HARD_MISS if power > TOO_HARD else 1.0)
 	aim += clampf(wide, -14, 14) / AIM[kick]
 	power *= 1 - minf(0.3, absf(off) * 0.8)
@@ -1900,9 +1936,7 @@ func _run_meter(dt: float) -> void:
 	meter_time += dt
 	match meter:
 		1:
-			steer = clampf(steer + Input.get_axis("left", "right") * AIM_SPEED[kick] / AIM[kick] * dt, -1, 1)
-			var drift := sin(meter_time * 2.3) * 0.6 + sin(meter_time * 3.7 + 1) * 0.4
-			aim = steer + drift * kick_sway * (1.0 if kick == "goal" else 2.0) / AIM[kick]
+			_float_target()
 		2:
 			power = minf(1, meter_time / POWER_TIME)
 			if power >= 1:
@@ -1913,9 +1947,9 @@ func _run_meter(dt: float) -> void:
 				marker = 0
 				_strike(STRIKE * POWER_TIME + 0.04)
 
-## Share of full power a field goal needs from here.
+## Share of full power a field goal needs from here to clear the crossbar.
 func power_needed() -> float:
-	return (110 - kick_spot.y) / kick_yards(1.0)
+	return (110 - kick_spot.y + CROSSBAR / DROP) / kick_yards(1.0)
 
 ## How a computer kick goes. good only matters for field goals.
 static func computer_plan(what: String, good := true, distance := 40.0, short := false) -> Dictionary:
@@ -1923,7 +1957,7 @@ static func computer_plan(what: String, good := true, distance := 40.0, short :=
 		"goal":
 			var edge := rad_to_deg(atan(POST / distance)) / AIM.goal   # aim that just hits a post
 			var side := 1.0 if randf() < 0.5 else -1.0
-			return {"aim": side * edge * (randf_range(0, 0.75) if good else randf_range(1.25, 1.9)), "power": 1.0}
+			return {"aim": side * edge * (randf_range(0, 0.75) if good else randf_range(1.25, 1.9)), "power": 1.0, "loft": randf_range(4.5, 7.5), "good": good}
 		"punt":
 			# distance is from the punter to the goal line. It tries to drop short ones near the 10.
 			return {"aim": randfn(0, 0.28), "power": clampf(minf(randf_range(0.5, 0.95), (distance - 9 + randfn(0, 4) - 26) / 34.0), 0, 1)}
@@ -1959,8 +1993,7 @@ func landing(p: float) -> Vector2:
 
 ## The power at which a punt or kickoff reaches the end zone.
 func power_to_end_zone() -> float:
-	var need := kick_spot.y / cos(kick_bend()) / kick_leg / (1 + wind.y * 0.006)
-	return clampf((need - 26) / 34 if kick == "punt" else (need - 11) / 66, 0, 1)
+	return power_for(kick_spot.y / cos(kick_bend()))
 
 func _launch() -> void:
 	stage = FLIGHT
@@ -1975,11 +2008,16 @@ func _launch() -> void:
 				_say("Blocked", d.pos, Color("#ff6b5e"))
 				_end("miss", los, "Blocked")
 				return
+		var posts := 110 - kick_spot.y
+		if sure:
+			far = maxf(far, posts + 9)
+		# As high as you aimed, unless it is already dropping by the time it gets there.
+		cross = minf(loft, (far * cos(bend) - posts) * DROP)
 		hang = maxf(0.6, far / 24.0)
 	elif kick == "punt":
-		hang = 2.5 + far / 34.0
+		hang = 2.3 + far / 34.0 + (0.5 if clean else 0.0)
 	else:
-		hang = 1.0 + far / 24.0
+		hang = 1.0 + far / 24.0 + (0.3 if clean else 0.0)
 	kick_dir = bend
 	kick_far = far
 	land = _flight(1)
@@ -2134,24 +2172,34 @@ func _field_it(g: Guy) -> void:
 	los = -50
 	_give_receiver(g)
 
+## Good means between the posts and over the crossbar, just as it looks in the window.
 func _judge_goal(t: float) -> void:
-	if ball.y >= 110:
-		var off_line := ball.x - MID
-		var good := absf(off_line) < POST
-		doink = absf(absf(off_line) - POST) < 0.2
-		if doink:
-			good = randf() < 0.5
-		ball_vel = (land - kick_spot).normalized() * 12
-		post_glow = 1
-		_say(("In off the post" if good else "Off the post") if doink else "Good" if good else ("Wide left" if off_line < 0 else "Wide right"), Vector2(MID, 103), Color("#7be07b" if good else "#ff6b5e"))
-		slow = 0
-		_end("good" if good else "miss", los, word)
-	elif t >= 1:
-		ball_vel = (land - kick_spot).normalized() * 6
+	if ball.y < 110 and t < 1:
+		return
+	var there := ball.y >= 110
+	var off_line := ball.x - MID
+	var inside := absf(off_line) < POST
+	var over := cross > CROSSBAR
+	var good := there and inside and over
+	var call := "Good"
+	if not there or cross <= 0:
+		call = "Short"
+	elif not inside:
+		call = "Wide left" if off_line < 0 else "Wide right"
+	elif not over:
+		call = "Too low"
+	# Off an upright or the crossbar, it can bounce either way.
+	doink = there and cross > 0 and ((over and absf(absf(off_line) - POST) < 0.2) or (absf(off_line) < POST and absf(cross - CROSSBAR) < 0.15))
+	if doink:
+		good = randf() < 0.5
+		call = "In off the post" if good else "Off the post"
+	ball_vel = (land - kick_spot).normalized() * (12 if good or over else 6)
+	if not over:
 		hop = 0.6
-		_say("Short", land, Color("#ff6b5e"))
-		slow = 0
-		_end("miss", los, "Short")
+	post_glow = 1.0 if there else 0.0
+	_say(call, Vector2(MID, 103), Color("#7be07b" if good else "#ff6b5e"))
+	slow = 0
+	_end("good" if good else "miss", los, call)
 
 # ------------------------------------------------------------------ online
 # The host runs every play. It describes the lineup once, then sends a picture of the field
@@ -2159,7 +2207,7 @@ func _judge_goal(t: float) -> void:
 
 const STATE := ["state", "kick", "stage", "los", "first_down", "clock", "ball", "in_air", "air_time", "air_total",
 	"throw_from", "land", "handed_off", "rpo", "motion", "returning", "jet", "scheme", "word", "word_at", "word_time", "word_color",
-	"hop", "post_glow", "kick_spot", "kick_time", "hang", "fair", "pitching", "show_move", "choosing", "kick_reach", "kick_leg", "kick_miss", "kick_sway", "wind", "kick_dir", "kick_far", "doink", "after"]
+	"hop", "post_glow", "kick_spot", "kick_time", "hang", "fair", "pitching", "show_move", "choosing", "kick_reach", "kick_leg", "kick_miss", "wind", "kick_dir", "kick_far", "cross", "kick_skill", "doink", "after"]
 
 var picture_age := 0.0
 var ball_seen := Vector2.ZERO
@@ -2194,9 +2242,9 @@ func show_lineup(d: Dictionary) -> void:
 	runner = by_id.get(d.runner)
 	meter = 1 if d.kicks else 0
 	meter_time = 0
+	drift_start = Vector2(randf(), randf()) * TAU
 	aim = 0
 	power = 0
-	steer = 0
 	strike_time = 0
 	show_picture(d.now)
 	for g in guys:
