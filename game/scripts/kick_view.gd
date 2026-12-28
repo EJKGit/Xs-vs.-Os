@@ -15,12 +15,11 @@ static func paint(f: Field) -> void:
 	if f.kick == "goal":
 		_from_behind(f)
 	elif f.stage != Field.RETURN and f.state != Field.IDLE:
-		_map(f)
-		if f.user_kicks and f.state == Field.SET and f.meter < 3 and f.strike_time <= 0:   # gone once the spot and power are set
-			_downfield(f)
+		if f.user_kicks and f.state == Field.SET and f.meter > 0:   # gone once the spot and power are set
+			_from_above(f)
+		else:
+			_map(f)
 	if f.state == Field.SET and f.user_kicks:
-		if f.kick != "goal":
-			_aim_line(f)
 		_power(f)
 	elif f.user_kicks and f.strike_time > 0:
 		_power(f)
@@ -293,120 +292,79 @@ static func _map(f: Field) -> void:
 		f.draw_circle(_spot(f, g.pos), 2.2, Color(1, 1, 1, 0.75) if g.off != f.swapped else Color(1, 0.54, 0.47, 0.85))
 	if f.user:
 		f.draw_arc(_spot(f, f.user.pos), 5, 0, TAU, 16, GOLD, 1.5, true)
-	if f.state == Field.SET:
-		if not f.user_kicks:
-			return
-		var start := _spot(f, f.kick_spot)
-		var to := _spot(f, f._down_at(f.mark_far, f.kick_bend()))
-		f.draw_line(start, to, Color(1, 1, 1, 0.5), 2, true)
-		_target(f, to, 6)
-		if f.meter >= 2:
-			f.draw_circle(_spot(f, f.landing(f.power)), 3.5, Color.WHITE)
-	elif f.stage == Field.FLIGHT or f.stage == Field.LOOSE:
+	if f.stage == Field.FLIGHT or f.stage == Field.LOOSE:
 		if f.stage == Field.FLIGHT:
 			_target(f, _spot(f, f.land), 6)
 		f.draw_circle(_spot(f, f.ball), 4, Color("#e08a4a"))
 
-const WIDE_LENS := 420.0        ## the same for looking downfield, from higher up
-const TALL := 16.0
-const FAR_LINE := 44.0          ## how far down the window the horizon is
+const PLAN := Rect2(488, 26, 304, 440)
+const DEEP := 80.0              ## yards of field shown ahead of the ball
+const BEHIND := 6.0
 
-## A point downfield as seen from above and behind the kicker.
-static func _look(across: float, up: float, away: float) -> Vector2:
-	var k := WIDE_LENS / maxf(away, 6.0)
-	return Vector2(PANEL.get_center().x + across * k, PANEL.position.y + FAR_LINE + (TALL - up) * k)
+## A point in the window, from above. across and away are yards from the ball.
+static func _above(across: float, away: float) -> Vector2:
+	var k := PLAN.size.y / (DEEP + BEHIND)
+	return Vector2(PLAN.get_center().x + across * k, PLAN.end.y - (away + BEHIND) * k)
 
-## The view for punts and kickoffs: the field ahead, everyone on it, and where you are aiming.
-static func _downfield(f: Field) -> void:
-	_box(f, PANEL.grow(4), Color("#0d1c18"))
-	var r := PANEL
-	var back := f.kick_spot.y + 10     # the far edge of the end zone
-	var half := Field.WIDTH / 2
-	var edge := half * WIDE_LENS / (r.size.x / 2)     # closer than this, the field fills the window
-	var stands := _look(0, 0, back).y
-	for i in 5:
-		var h := (stands - r.position.y) / 5
-		f.draw_rect(Rect2(r.position.x, r.position.y + i * h, r.size.x, h + 1), Color("#14283a").lerp(Color("#35506a"), i / 5.0))
-	f.draw_rect(Rect2(r.position.x, stands - 26, r.size.x, 27), Color("#1b2a33"))
-	for i in 150:
-		f.draw_circle(Vector2(r.position.x + 5 + (i * 73) % 450, stands - 23 + (i * 37) % 21), 1.5, Color(1, 1, 1, 0.16) if i % 3 else Color(1, 0.6, 0.5, 0.28))
-	f.draw_rect(Rect2(r.position.x, stands, r.size.x, r.end.y - stands), Turf.OUTSIDE.lightened(0.04))
-	# Ten-yard strips of grass, and the end zone.
-	for y in range(-10, int(f.kick_spot.y), 10):
-		var a := f.kick_spot.y - y - 10
-		var b := f.kick_spot.y - y
-		var low := minf(_look(0, 0, maxf(a, 6)).y, r.end.y)
-		var top := _look(0, 0, b).y
-		if top >= r.end.y:
+static func _above_at(f: Field, p: Vector2) -> Vector2:
+	return _above(f.kick_spot.x - p.x, f.kick_spot.y - p.y)
+
+## The window for punts and kickoffs: the field ahead from straight above, everyone on it,
+## the target, and how far the power you have will send it.
+static func _from_above(f: Field) -> void:
+	var r := PLAN
+	var k := r.size.y / (DEEP + BEHIND)
+	_box(f, r.grow(5), Color("#0d1c18"))
+	f.draw_rect(r, Turf.OUTSIDE)
+	var left := _above(-Field.WIDTH / 2, 0).x
+	var right := _above(Field.WIDTH / 2, 0).x
+	for y in range(-10, 100, 10):
+		var top := maxf(_above(0, f.kick_spot.y - y).y, r.position.y)
+		var low := minf(_above(0, f.kick_spot.y - y - 10).y, r.end.y)
+		if low > top:
+			f.draw_rect(Rect2(left, top, right - left, low - top), Turf.theirs if y < 0 else Turf.GRASS[(y / 10) % 2].lightened(0.03))
+	for y in range(-10, 101, 5):
+		var at := _above(0, f.kick_spot.y - y).y
+		if at < r.position.y or at > r.end.y or y == -5:
 			continue
-		var c: Color = Turf.theirs if y < 0 else Turf.GRASS[(y / 10) % 2]
-		var pts := PackedVector2Array([_look(-half, 0, b), _look(half, 0, b)])
-		if b > edge and a < edge:
-			pts.append(Vector2(r.end.x, _look(0, 0, edge).y))
-		pts.append(Vector2(minf(_look(half, 0, maxf(a, 6)).x, r.end.x), low))
-		pts.append(Vector2(maxf(_look(-half, 0, maxf(a, 6)).x, r.position.x), low))
-		if b > edge and a < edge:
-			pts.append(Vector2(r.position.x, _look(0, 0, edge).y))
-		for i in pts.size():
-			pts[i].x = clampf(pts[i].x, r.position.x, r.end.x)
-		f.draw_colored_polygon(pts, c)
-		var left := maxf(_look(-half, 0, b).x, r.position.x)
-		var right := minf(_look(half, 0, b).x, r.end.x)
-		f.draw_line(Vector2(left, top), Vector2(right, top), Color(1, 1, 1, 0.8 if y in [-10, 0] else 0.35), 3.0 if y == 0 else 1.5)
-		if y > 0:
-			var px := clampi(roundi(WIDE_LENS / b * 2.6), 9, 26)
-			for s in [-15.0, 15.0]:
-				var at := _look(s, 0, b)
-				if absf(at.x - r.get_center().x) < r.size.x / 2 - 20 and top > r.position.y + 20:
-					f.draw_string(f.font, at + Vector2(-20, -2), str(mini(y, 100 - y)), HORIZONTAL_ALIGNMENT_CENTER, 40, px, Color(1, 1, 1, 0.55))
-	for s in [-1.0, 1.0]:
-		f.draw_line(_look(s * half, 0, back), _look(s * half, 0, edge), Color(1, 1, 1, 0.85), 2.5, true)
-		f.draw_line(_look(s * Field.POST, 3.33, back), _look(s * Field.POST, 12, back), Turf.GOLD, 2)
-	f.draw_line(_look(-Field.POST, 3.33, back), _look(Field.POST, 3.33, back), Turf.GOLD, 2)
-	f.draw_line(_look(0, 0, back), _look(0, 3.33, back), Turf.GOLD, 2)
+		f.draw_line(Vector2(left, at), Vector2(right, at), Color(1, 1, 1, 0.9 if y in [0, -10] else (0.4 if y % 10 == 0 else 0.16)), 3.0 if y == 0 else 1.5)
+		if y % 10 == 0 and y > 0 and at > r.position.y + 14 and at < r.end.y - 12:
+			for x in [left + 24, right - 24]:
+				f.draw_string(f.font, Vector2(x - 16, at + 6), str(mini(y, 100 - y)), HORIZONTAL_ALIGNMENT_CENTER, 32, 16, Color(1, 1, 1, 0.5))
+	for x in [left, right]:
+		f.draw_line(Vector2(x, maxf(_above(0, f.kick_spot.y + 10).y, r.position.y)), Vector2(x, r.end.y), Color(1, 1, 1, 0.85), 3)
 	for g in f.guys:
-		var away := f.kick_spot.y - g.pos.y
-		var at := _look(f.kick_spot.x - g.pos.x, 0, away)
-		if away < 12 or not r.grow(-8).has_point(at):
+		var at := _above_at(f, g.pos)
+		if not r.grow(-6).has_point(at):
 			continue
-		var size := clampf(WIDE_LENS / away * 0.75, 3, 9)
 		if g.off != f.swapped:
-			f.draw_arc(at, size, 0, TAU, 18, Color.WHITE, 2, true)
+			f.draw_arc(at, 5, 0, TAU, 18, Color.WHITE, 2, true)
 		else:
 			for d in [Vector2(1, 1), Vector2(1, -1)]:
-				f.draw_line(at - d * size * 0.8, at + d * size * 0.8, Color("#ff8a7a"), 2, true)
-	# The target lies flat on the grass.
-	var turn := f.kick_bend() if f.state == Field.SET else f.kick_dir
-	if f.state == Field.SET:
-		var spot := _look(sin(turn) * f.mark_far, 0, cos(turn) * f.mark_far)
-		var c := GOLD if f.meter == 1 else Color.WHITE
-		f.draw_set_transform(spot, 0, Vector2(1, 0.5))
-		f.draw_circle(Vector2.ZERO, 20, Color(c, 0.2))
-		f.draw_arc(Vector2.ZERO, 20, 0, TAU, 32, c, 4, true)
-		f.draw_arc(Vector2.ZERO, 8, 0, TAU, 20, c, 3, true)
-		f.draw_set_transform(Vector2.ZERO)
-		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 0.55), Vector2(0, -0.55)]:
-			f.draw_line(spot + d * 14, spot + d * 32, c, 2.5, true)
-		f.draw_string(f.font, r.position + Vector2(14, 28), "%d yards" % roundi(f.mark_far), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color.WHITE)
-	_ball(f, Vector2(r.get_center().x, r.end.y - 14), 1.7, 0.0)
-	_wind(f, Vector2(r.end.x - 74, r.position.y + 28))
+				f.draw_line(at - d * 4, at + d * 4, Color("#ff8a7a"), 2, true)
+	# From the ball to the target, and how far the power gets you so far.
+	var ball := _above(0, 0)
+	var spot := _above_at(f, f._down_at(f.mark_far, f.kick_bend()))
+	var c := GOLD if f.meter == 1 else Color.WHITE
+	f.draw_dashed_line(ball, spot, Color(c, 0.55), 2, 7)
+	f.draw_circle(spot, 15, Color(c, 0.18))
+	f.draw_arc(spot, 15, 0, TAU, 30, c, 3, true)
+	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		f.draw_line(spot + d * 9, spot + d * 22, c, 2.5, true)
+	if f.meter == 2:
+		var to := _above_at(f, f.landing(f.power))
+		f.draw_line(ball, to, GOLD, 4, true)
+		_ball(f, to, 0.95, 0.0)
+	_ball(f, ball, 0.95, 0.0)
+	if f.wind != Vector2.ZERO:
+		_box(f, Rect2(r.end.x + 16, r.position.y - 5, 116, 42), Color("#0d1c18"))
+		_wind(f, Vector2(r.end.x + 44, r.position.y + 16))
 
 static func _target(f: Field, at: Vector2, r: float) -> void:
 	at = at.clamp(MAP.position, MAP.end)
 	f.draw_arc(at, r, 0, TAU, 20, GOLD, 2, true)
 	f.draw_line(at - Vector2(r + 3, 0), at + Vector2(r + 3, 0), GOLD, 1.5)
 	f.draw_line(at - Vector2(0, r + 3), at + Vector2(0, r + 3), GOLD, 1.5)
-
-static func _aim_line(f: Field) -> void:
-	var from := f.to_screen(f.kick_spot)
-	var turn := deg_to_rad(Field.AIM[f.kick]) * f.aim
-	var c := GOLD if f.meter == 1 else Color.WHITE
-	for i in range(2, 11):
-		f.draw_circle(from + Vector2(0, -i * 17).rotated(turn), 3.2, Color(c, 0.35 + i * 0.06))
-	var tip := from + Vector2(0, -204).rotated(turn)
-	Field.arrow(f, from, tip, c, 16)
-
-# ------------------------------------------------------------------ power
 
 static func _power(f: Field) -> void:
 	var bar := Rect2(400, 662, 480, 28)
@@ -426,26 +384,17 @@ static func _power(f: Field) -> void:
 		if f.kick == "punt" and f.power_to_end_zone() < 1:
 			_line(f, bar, f.power_to_end_zone(), Color("#ff9d3c"))
 	var top: float = f.power
-	if f.meter >= 2 or f.state != Field.SET:
+	if f.meter == 2 or f.state != Field.SET:
 		var steps := 30
 		for i in steps:
 			var a := i / float(steps)
 			if a < top:
-				f.draw_rect(Rect2(bar.position.x + bar.size.x * a, bar.position.y + 5, bar.size.x * minf(1.0 / steps, top - a) - 2, bar.size.y - 10), Color(Color("#fff0c4").lerp(Color("#ff9d3c"), a), 1.0 if f.meter == 2 else 0.45))
-	# The line to hit on the way back.
-	_zone(f, bar, Field.STRIKE - 0.03, Field.STRIKE + 0.03, Color.WHITE)
-	_line(f, bar, Field.STRIKE, Color.WHITE)
-	if f.meter == 2:
+				f.draw_rect(Rect2(bar.position.x + bar.size.x * a, bar.position.y + 5, bar.size.x * minf(1.0 / steps, top - a) - 2, bar.size.y - 10), Color(Color("#fff0c4").lerp(Color("#ff9d3c"), a), 1.0))
+	if f.meter == 2 or f.state != Field.SET:
 		_marker(f, bar, top)
-	elif f.meter == 3:
-		_marker(f, bar, f.marker)
-	elif f.strike_time > 0:
-		_marker(f, bar, clampf(Field.STRIKE - f.strike / Field.POWER_TIME, 0, 1))
-		var off := absf(f.strike)
-		var word := "Perfect" if off <= Field.PERFECT else ("Early" if f.strike < 0 else "Late")
-		f.draw_string(f.font, Vector2(bar.position.x - 110, bar.end.y - 7), word, HORIZONTAL_ALIGNMENT_RIGHT, 92, 20, GREEN if off <= 0.03 else (GOLD if off <= 0.07 else RED))
-	if f.meter >= 2:
 		f.draw_string(f.font, Vector2(bar.end.x + 18, bar.end.y - 7), "%d yds" % roundi(f.kick_yards(f.power)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+	if f.meter == 0 and f.power > Field.TOO_HARD:
+		f.draw_string(f.font, Vector2(bar.position.x - 130, bar.end.y - 7), "Too hard", HORIZONTAL_ALIGNMENT_RIGHT, 112, 20, RED)
 
 static func _marker(f: Field, bar: Rect2, at: float) -> void:
 	var x := bar.position.x + bar.size.x * at

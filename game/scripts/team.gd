@@ -69,8 +69,8 @@ const DROPS := [1.7, 0.25]          ## catching: how often he drops a hard one
 const WON := [1.3, 0.6]             ## catching: how often a defender on him breaks it up
 const REACH := [-0.2, 0.5]          ## catching: extra yards of reach
 
-const REACH_FG := [54.0, 72.0]      ## leg: how far a kick flies. The longest field goal is about 4 yards less
-const LEG := [0.9, 1.08]            ## leg: punts and kickoffs
+const REACH_FG := [50.0, 73.0]      ## leg: how far a kick flies. The longest field goal is about 4 yards less
+const LEG := [0.82, 1.12]           ## leg: how far punts and kickoffs go, and how long they hang
 const MISS := [135.0, 64.0]         ## kicker accuracy: how wide a mistimed kick goes
 
 # Defense

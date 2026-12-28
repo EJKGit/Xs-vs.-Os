@@ -22,7 +22,7 @@ Click a box to fill up to it. Click the last filled box to take a point back.
 Speed: runs faster. Strength: harder to tackle, better blocker.
 Catching: wins contested balls, reaches farther, drops fewer hard ones.
 Arm strength: faster, longer throws. Accuracy: throws land where you click.
-Kicker: leg adds distance. Accuracy steadies the aim and keeps kicks on line.
+Kicker: leg adds distance and hang time to every kick. Accuracy steadies the aim.
 
 DRAWING PLAYS
 Pick a play type and a formation, then drag from a player to draw his route. Click him to erase it: he blocks.
@@ -59,8 +59,8 @@ The computer snaps by itself after a few seconds.
 const HELP_BOTH := """
 KICKS
 1. The target floats around. Space or click locks it and starts the power. Allow for the wind.
-2. Press again to set the power. Field goals: green clears the bar. Punts and kickoffs: stop on the gold line to reach the target. Red: any mistake is much worse.
-3. Press once more as the marker drops back to the white line. Early goes left, late goes right. A clean punt or kickoff hangs longer. Past the orange line, a punt is a touchback.
+2. Press again to set the power and kick. Field goals: green clears the bar. Punts and kickoffs: stop on the gold line to reach the target, and it hangs longer too.
+Red: it hooks left or right. Past the orange line, a punt is a touchback.
 4th down: K kicks, P punts. F: call a fair catch on a punt. Steer away from a kick to let it bounce.
 A kickoff with almost no power is an onside kick.
 T: timeout, three each half. Before the snap, it lets you pick again.
@@ -858,7 +858,7 @@ func start_kick(what: String, yours: bool) -> void:
 			var yards := 110 - (line - 7)
 			plan = Field.computer_plan("goal", randf() < (0.95 if what == "extra" else Game.odds_for(roundi(yards), rival)), yards)
 		else:
-			plan = Field.computer_plan(kind, true, 113 - line, game != null and game.computer_onside())
+			plan = Field.computer_plan(kind, true, (104 - line) / rival.kick_leg() + 9, game != null and game.computer_onside())
 	field.setup_kick(kind, line, yours, null if kind == "goal" else (rival if yours else team), plan, team if yours else rival)
 	if yours or online():   # the computer already allowed for it
 		field.wind = _wind()
