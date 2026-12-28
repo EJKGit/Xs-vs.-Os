@@ -1,0 +1,10 @@
+# Render reads this file to set up the server.
+services:
+  - type: web
+    name: xs-and-os
+    runtime: node
+    region: ohio
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health

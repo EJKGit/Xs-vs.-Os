@@ -1,0 +1,10 @@
+{
+  "name": "xs-and-os",
+  "version": "1.0.0",
+  "description": "Xs and Os: the browser game and the server that links two players",
+  "private": true,
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "^8.18.0" }
+}
