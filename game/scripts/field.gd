@@ -1595,6 +1595,9 @@ func _draw_contact_bar() -> void:
 func _draw_word() -> void:
 	if word_time <= 0:
 		return
+	if kick == "goal":
+		KickView.verdict(self)
+		return
 	var s := to_screen(taker.pos if taker else (carrier.pos if word == "Caught" and carrier else word_at))
 	var age := (1.0 if word == "Caught" else 1.8) - word_time
 	var fade := clampf(word_time * 3, 0, 1)
