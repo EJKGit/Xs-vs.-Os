@@ -2,8 +2,8 @@ class_name Computer
 ## The computer's offense, for when you play defense: its team, its plays, and how it picks them.
 ## Routes are in yards from where each man lines up, in the order S1 (WR), S2 (RB), S3 (TE), S4 (WR), S5 (WR).
 
-const FULL_GAME_POINTS := 58   ## its skill points. Lower these to make it easier
-const POINTS := 55
+const FULL_GAME_POINTS := 63   ## its skill points. Lower these to make it easier
+const POINTS := 60
 
 const PLAYS := [
 	# Runs
@@ -78,8 +78,10 @@ static func build_team(points := POINTS) -> Team:
 	for id in ["S1", "S2", "S4", "S5"]:
 		t.put(id, "speed", 2)
 	t.put("S3", "strength", 2)
+	t.put("K", "leg", 2)
+	t.put("K", "aim", 2)
 	while t.left() > 0:
-		var id: String = Team.ORDER.pick_random()
+		var id: String = Team.ROSTER.pick_random()
 		var s: String = t.skills[id].keys().pick_random()
 		if t.skills[id][s] < 4:
 			t.put(id, s, t.skills[id][s] + 1)

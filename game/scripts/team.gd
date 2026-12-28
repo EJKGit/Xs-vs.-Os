@@ -1,7 +1,7 @@
 class_name Team
 ## Your eleven players on one side of the ball, their skills, and what each skill point is worth.
 
-const OFFENSE_POINTS := 55  ## points to spend on each side before the game
+const OFFENSE_POINTS := 60  ## points to spend on each side before the game
 const DEFENSE_POINTS := 60
 const MOST := 5             ## highest any one skill can go
 
@@ -12,6 +12,7 @@ const SKILLS := {
 	"WR": ["speed", "strength", "catching"],
 	"RB": ["speed", "strength", "catching"],
 	"TE": ["speed", "strength", "catching"],
+	"K": ["leg", "aim"],
 	"DL": ["rush", "tackling"],
 	"LB": ["speed", "tackling", "coverage"],
 	"CB": ["speed", "tackling", "coverage"],
@@ -19,14 +20,15 @@ const SKILLS := {
 	"SF": ["speed", "tackling", "coverage"],
 }
 const LABELS := {"speed": "Speed", "strength": "Strength", "arm": "Arm strength", "accuracy": "Accuracy",
-	"catching": "Catching", "rush": "Pass rush", "tackling": "Tackling", "coverage": "Coverage"}
-const NAMES := {"OL": "Lineman", "QB": "Quarterback", "WR": "Receiver", "RB": "Running Back", "TE": "Tight End",
+	"catching": "Catching", "leg": "Leg", "aim": "Accuracy", "rush": "Pass rush", "tackling": "Tackling", "coverage": "Coverage"}
+const NAMES := {"OL": "Lineman", "QB": "Quarterback", "WR": "Receiver", "RB": "Running Back", "TE": "Tight End", "K": "Kicker",
 	"DL": "Lineman", "LB": "Linebacker", "CB": "Cornerback", "NB": "Slot Corner", "SF": "Safety"}
 
 ## The five flex men, who can be receivers, running backs or tight ends. Each has his own route color.
 const CATCHERS := ["S1", "S2", "S3", "S4", "S5"]
 const DEFENDERS := ["DL1", "DL2", "DL3", "DL4", "LB1", "LB2", "CB1", "NB", "CB2", "SF1", "SF2"]
 const ORDER := ["L1", "L2", "L3", "L4", "L5", "QB", "S1", "S2", "S3", "S4", "S5"]
+const ROSTER := ["L1", "L2", "L3", "L4", "L5", "QB", "S1", "S2", "S3", "S4", "S5", "K"]   ## ORDER, and the kicker
 const COLORS := {"S1": Color("#5cc8ff"), "S2": Color("#ff9d4d"), "S3": Color("#ff7ac8"), "S4": Color("#7be07b"), "S5": Color("#b79bff")}
 
 ## Where the others start, in yards from the ball.
@@ -67,6 +69,11 @@ const DROPS := [1.7, 0.25]          ## catching: how often he drops a hard one
 const WON := [1.3, 0.6]             ## catching: how often a defender on him breaks it up
 const REACH := [-0.2, 0.5]          ## catching: extra yards of reach
 
+const REACH_FG := [50.0, 68.0]      ## leg: longest field goal in yards
+const LEG := [0.9, 1.08]            ## leg: punts and kickoffs
+const SWING := [1.25, 0.65]         ## kicker accuracy: how far the arrow swings
+const WOBBLE := [1.5, 0.1]          ## kicker accuracy: degrees a kick can drift
+
 # Defense
 const CHASE := {"DL": [6.0, 6.0], "LB": [7.3, 8.4], "CB": [8.1, 9.1], "NB": [7.9, 8.9], "SF": [7.9, 8.9]}
 const RUSH := [0.65, 1.7]           ## pass rush: how fast he beats a block
@@ -76,9 +83,9 @@ const PICKS := [0.27, 0.8]           ## coverage: how often he holds on when he 
 const FIGHT := [0.75, 1.25]         ## coverage: how often he breaks up a contested ball
 
 
-var order: Array = ORDER
+var order: Array = ROSTER
 var cap := 0       ## a different number of points, for the computer's team
-var kinds := {"L1": "OL", "L2": "OL", "L3": "OL", "L4": "OL", "L5": "OL", "QB": "QB", "S1": "WR", "S2": "RB", "S3": "TE", "S4": "WR", "S5": "WR"}
+var kinds := {"L1": "OL", "L2": "OL", "L3": "OL", "L4": "OL", "L5": "OL", "QB": "QB", "S1": "WR", "S2": "RB", "S3": "TE", "S4": "WR", "S5": "WR", "K": "K"}
 var names := {}    ## id -> the name you gave him, or empty
 var skills := {}   ## id -> {skill: points}
 
@@ -164,6 +171,18 @@ func longest() -> float:
 ## Accurate throws are easier to catch.
 func catch_bonus() -> float:
 	return _scale(CATCH_BONUS, skills.QB.accuracy)
+
+func kick_reach() -> float:
+	return _scale(REACH_FG, skills.K.leg)
+
+func kick_leg() -> float:
+	return _scale(LEG, skills.K.leg)
+
+func kick_swing() -> float:
+	return _scale(SWING, skills.K.aim)
+
+func kick_wobble() -> float:
+	return _scale(WOBBLE, skills.K.aim)
 
 func scatter() -> float:
 	return _scale(SCATTER, skills.QB.accuracy)

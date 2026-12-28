@@ -219,6 +219,12 @@ func field_goal(good: bool) -> String:
 		return _kick_to("Field goal good")
 	return _next_team(maxf(20, 107 - los), "Field goal missed")
 
+## The same for a particular kicker: too far for his leg is out, and accuracy helps.
+static func odds_for(yards: int, team: Team) -> float:
+	if yards > team.kick_reach():
+		return 0.04
+	return clampf(kick_odds(yards) + (team.points("K", "aim") - 2) * 0.05, 0.1, 0.99)
+
 static func kick_odds(yards: int) -> float:
 	return clampf(1.05 - (yards - 20) * 0.015, 0.3, 0.98)
 

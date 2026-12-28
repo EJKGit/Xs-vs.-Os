@@ -51,7 +51,6 @@ const MOTION_SNAP := 4.2        ## the ball is snapped when the man in motion is
 
 # --- Kicks ---
 const POST := 3.1               ## half the width of the goal posts
-const FG_REACH := 64.0          ## longest field goal, at full power
 const AIM := {"goal": 9.0, "punt": 32.0, "kickoff": 17.0}       ## how far the arrow swings, in degrees
 const AIM_TIME := {"goal": 1.9, "punt": 2.2, "kickoff": 2.2}    ## seconds for one full swing
 const POWER_TIME := 1.15        ## seconds for the power bar to fill
@@ -149,8 +148,11 @@ class Human:
 	var follow := false     ## control jumps to whoever has the ball
 	var ring := Vector2.ZERO    ## lets the ring slide to a new player instead of jumping
 
+	var hold := false       ## a defender he picked before the snap stands still until he does something
+
 	func rest() -> void:
 		moved = false
+		hold = false
 		idle = 0.0
 		stale = Vector2.ZERO
 		last = Vector2.ZERO
@@ -177,6 +179,12 @@ var fair := false           ## the returner waved for a fair catch
 var leave_it := false       ## the returner lets it bounce
 var roll := Vector2.ZERO
 var post_glow := 0.0
+var kick_reach := 60.0      ## longest field goal, at full power. From the kicker's leg
+var kick_leg := 1.0         ## the same for punts and kickoffs, as a multiple
+var swing := 1.0            ## how far the arrow swings. Smaller for an accurate kicker
+var kick_wobble := 0.6      ## degrees a kick can drift from where you aimed
+var doink := false          ## it hit an upright
+var after := 0.0            ## seconds since the kick was decided
 var flip := false           ## the field is turned around, so your kicks go up the screen
 var swapped := false        ## the kicking team is drawn as Os
 var user: Guy:
@@ -352,6 +360,8 @@ func _reset() -> void:
 	by_id.clear()
 	kick = ""
 	meter = 0
+	doink = false
+	after = 0.0
 	flip = false
 	swapped = false
 	runner = null
@@ -477,7 +487,7 @@ func _move_in_motion(dt: float) -> void:
 	runner.pos += runner.vel * dt
 	runner.pos.y = minf(runner.pos.y, los - 0.8)
 	for d in guys:
-		if d.job == "man:" + runner.id:
+		if d.job == "man:" + runner.id and not (human(d) and human(d).hold):
 			d.vel = d.vel.move_toward(Vector2(clampf(runner.pos.x - d.pos.x, -1, 1) * d.speed * 0.8, 0), 20 * dt)
 			d.pos += d.vel * dt
 	if absf(runner.pos.x - by_id.QB.pos.x) < MOTION_SNAP or clock > 3.0 or runner.leg >= runner.route.size():
@@ -502,6 +512,8 @@ func _make(id: String, kind: String, off: bool, p: Vector2, speed: float) -> Guy
 func snap() -> void:
 	if state == SET:
 		state = LIVE
+		for h in humans():
+			h.hold = h.guy != null and not h.guy.off and not auto and kick in ["", "goal"]
 
 ## Keeps the two lines on the field while you pick a play.
 func show_lines(line: float, sticks: float) -> void:
@@ -573,6 +585,7 @@ func pull_ball() -> void:
 
 ## Space: truck with the ball, hand off on an RPO, call for a pass as a receiver, dive on defense.
 func user_action() -> void:
+	hand.hold = false
 	if state != LIVE or user == null or user.stun > 0:
 		return
 	if user == carrier and returning:
@@ -733,6 +746,7 @@ func _fresh_input(dir: Vector2, dt: float) -> Vector2:
 			return Vector2.ZERO
 		stale_dir = Vector2.ZERO
 	if dir != Vector2.ZERO:
+		hand.hold = false
 		user_moved = true
 		user_idle = 0
 	elif user_moved and user and user.off and user != carrier and not in_air:
@@ -759,6 +773,7 @@ func _give_control(g: Guy) -> void:
 	if user:
 		ring_off += user.pos - g.pos
 	user = g
+	hand.hold = false
 	user_moved = false
 	user_idle = 0
 	stale_dir = last_dir
@@ -804,6 +819,8 @@ func step(dt: float, user_dir := Vector2.ZERO) -> void:
 		if h and h.moved and not (in_air and g == target and h.follow) and not (runner and not handed_off and not rpo):
 			want = h.dir.limit_length(1.0)
 			top *= USER_SPEED_BONUS
+		elif h and h.hold:
+			want = Vector2.ZERO
 		else:
 			want = _think(g) - g.pos
 			want = want.limit_length(1.0)
@@ -1336,6 +1353,7 @@ func _intercept(d: Guy) -> void:
 	for h in humans():
 		hand = h
 		h.follow = false
+		h.hold = false
 		if h.offense:
 			_give_control(_nearest(guys.filter(func(g): return g.off and g.stun <= 0), d.pos + Vector2(0, -4)))
 		elif h.guy != d:
@@ -1394,6 +1412,7 @@ func _loose_ball(v: Vector2) -> void:
 
 ## After the whistle everyone slows down instead of freezing.
 func _wind_down(dt: float) -> void:
+	after += dt
 	wound += dt
 	word_time = maxf(0, word_time - dt)
 	for g in guys:
@@ -1507,40 +1526,9 @@ func to_field(screen: Vector2) -> Vector2:
 func _band(from: float, to: float, c: Color) -> void:
 	draw_rect(Rect2(to_screen(Vector2(0, from)), Vector2.ZERO).expand(to_screen(Vector2(WIDTH, to))), c)
 
-func _draw_posts() -> void:
-	for y in [110.0, -10.0]:
-		var a := to_screen(Vector2(MID - POST, y))
-		var b := to_screen(Vector2(MID + POST, y))
-		var c := Color("#e8c547").lerp(word_color, post_glow if y > 0 else 0.0)
-		draw_line(a, b, c, 4)
-		for p in [a, b]:
-			draw_line(p, p - Vector2(0, 30), c, 4)
-			draw_circle(p, 4, c)
-
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, VIEW), Color("#172b24"))
-	var wide := WIDTH * PX
-	draw_rect(Rect2(EDGE, 0, wide, VIEW.y), Color("#1f3b31"))
-	_band(100, 110, Color("#7a3b3b" if flip else "#2f5f7a"))
-	_band(-10, 0, Color("#2f5f7a" if flip else "#7a3b3b"))
-	_band(110, 135, Color("#172b24"))   # behind the end zones
-	_band(-35, -10, Color("#172b24"))
-	var chalk := Color(1, 1, 1, 0.3)
-	for x in [0.0, WIDTH]:
-		draw_line(to_screen(Vector2(x, 110)), to_screen(Vector2(x, -10)), Color(1, 1, 1, 0.6), 4)
-	for y in range(0, 101, 5):
-		var s := Vector2(EDGE, to_screen(Vector2(0, y)).y)
-		if s.y < -20 or s.y > VIEW.y + 20:
-			continue
-		draw_line(s, s + Vector2(wide, 0), chalk, 4.0 if y % 100 == 0 else 1.5)
-		if y % 10 == 0 and y % 100 != 0:
-			for x in [16.0, wide - 48]:
-				draw_string(font, s + Vector2(x, -6), str(mini(y, 100 - y)), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, chalk)
-	for y in range(1, 100):
-		for x in [20.0, 33.3]:
-			var s := to_screen(Vector2(x, y))
-			draw_line(s - Vector2(4, 0), s + Vector2(4, 0), chalk, 1)
-	_draw_posts()
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	Turf.paint(self)
 	if state == IDLE and not lines_only:
 		return
 	if kick == "":
@@ -1561,9 +1549,9 @@ func _draw() -> void:
 		if not (choosing and secret and g.id in Team.CATCHERS):   # no peeking at their formation
 			_draw_guy(g)
 	_draw_ball()
-	_draw_word()
 	if kick != "":
-		_draw_meter()
+		KickView.paint(self)
+	_draw_word()
 	if state == LIVE or state == DEAD:
 		_draw_contact_bar()
 
@@ -1676,6 +1664,9 @@ func _draw_guy(g: Guy) -> void:
 	var s := to_screen(g.pos)
 	var circle := g.off != swapped
 	var c := Color.WHITE if circle else Color("#ff8a7a")
+	draw_set_transform(s + Vector2(3, 6), 0, Vector2(1, 0.7))   # shadow
+	draw_circle(Vector2.ZERO, 11, Color(0, 0, 0, 0.22))
+	draw_set_transform(Vector2.ZERO)
 	if g == taker:
 		c = Color("#ffd166")
 		draw_circle(s, 20, Color(c, 0.3))
@@ -1690,7 +1681,7 @@ func _draw_guy(g: Guy) -> void:
 	if g == carrier and (g.move != "" or show_move > 0):
 		_draw_move(g, s)
 	if circle:
-		draw_circle(s, 10, Color("#1f3b31"))
+		draw_circle(s, 10, Color("#1d4231"))
 		if g.id in Team.CATCHERS:
 			draw_circle(s, 6, Team.color_for(g.id))  # matches his route
 		draw_arc(s, 10, 0, TAU, 24, c, 3.5, true)
@@ -1722,7 +1713,14 @@ func _draw_ball() -> void:
 		var t := clampf((clock - kick_time) / hang, 0, 1)
 		draw_circle(s, 5, Color(0, 0, 0, 0.4))
 		if kick != "goal":
-			draw_arc(to_screen(land), 16, 0, TAU, 26, Color(1, 1, 1, 0.8), 2, true)
+			var spot := to_screen(land)
+			draw_circle(spot, 17, Color(1, 0.82, 0.4, 0.14))
+			draw_arc(spot, 17, 0, TAU, 30, Color("#ffd166"), 2.5, true)
+			draw_arc(spot, 17 + (1 - t) * 46, 0, TAU, 40, Color(1, 1, 1, 0.25 + 0.55 * t), 2, true)   # closes in as it comes down
+		for i in range(1, 6):   # a streak behind it
+			var b := maxf(0, t - i * 0.018)
+			var p := to_screen(kick_spot.lerp(land, b)) - Vector2(0, sin(b * PI) * (60 if kick == "goal" else 110))
+			draw_circle(p, 5.0 - i * 0.7, Color(1, 0.9, 0.75, 0.32 - i * 0.05))
 		var up := sin(t * PI)
 		s.y -= up * (60 if kick == "goal" else 110)
 		grow += up * (1.0 if kick == "goal" else 1.6)
@@ -1742,8 +1740,12 @@ func _draw_ball() -> void:
 # When you kick, the drawing is turned around so your kick still goes up the screen.
 
 ## line: for a field goal, the line of scrimmage. For a punt or kickoff, the kicking team's own yard line.
-func setup_kick(what: String, line: float, yours: bool, returners: Team = null, plan := {}) -> void:
+func setup_kick(what: String, line: float, yours: bool, returners: Team = null, plan := {}, kicker: Team = null) -> void:
 	_reset()
+	kick_reach = kicker.kick_reach() if kicker else 60.0
+	kick_leg = kicker.kick_leg() if kicker else 1.0
+	swing = kicker.kick_swing() if kicker else 1.0
+	kick_wobble = kicker.kick_wobble() if kicker else 0.6
 	kick = what
 	stage = WAIT
 	user_kicks = yours
@@ -1868,7 +1870,7 @@ func _run_meter(dt: float) -> void:
 
 ## Share of full power a field goal needs from here.
 func power_needed() -> float:
-	return (110 - kick_spot.y) / FG_REACH
+	return (110 - kick_spot.y) / kick_reach
 
 ## How a computer kick goes. good only matters for field goals.
 static func computer_plan(what: String, good := true, distance := 40.0, short := false) -> Dictionary:
@@ -1882,11 +1884,36 @@ static func computer_plan(what: String, good := true, distance := 40.0, short :=
 			return {"aim": randfn(0, 0.28), "power": clampf(minf(randf_range(0.5, 0.95), (distance - 9 + randfn(0, 4) - 26) / 34.0), 0, 1)}
 	return {"aim": randf_range(-0.6, 0.6), "power": 0.0 if short else randf_range(0.64, 0.92)}
 
+## The angle of the kick, as the kicker sees it on his screen.
+func kick_bend() -> float:
+	return aim * deg_to_rad(AIM[kick] * swing)
+
+func kick_yards(p: float) -> float:
+	match kick:
+		"goal":
+			return kick_reach * p
+		"punt":
+			return (26 + 34 * p) * kick_leg
+	return (11 + 66 * p) * kick_leg
+
+func _down_at(far: float, bend: float) -> Vector2:
+	return kick_spot + (Vector2(0, 1 if kick == "goal" else -1) * far).rotated(-bend)
+
+## Where a kick with this much power comes down.
+func landing(p: float) -> Vector2:
+	return _down_at(kick_yards(p), kick_bend())
+
+## The power at which a punt or kickoff reaches the end zone.
+func power_to_end_zone() -> float:
+	var need := kick_spot.y / cos(kick_bend()) / kick_leg
+	return clampf((need - 26) / 34 if kick == "punt" else (need - 11) / 66, 0, 1)
+
 func _launch() -> void:
 	stage = FLIGHT
-	var up := Vector2(0, 1 if kick == "goal" else -1)
-	var bend := aim * deg_to_rad(AIM[kick])   # as the kicker sees it on his screen
-	var far := FG_REACH * power
+	var bend := kick_bend()
+	if user_kicks or them:
+		bend += deg_to_rad(randf_range(-kick_wobble, kick_wobble)) * (1.0 if kick == "goal" else 2.0)
+	var far := kick_reach * power
 	if kick == "goal":
 		for d in guys:
 			if not d.off and d.stun <= 0 and d.pos.distance_to(kick_spot + Vector2(0, 0.8)) < (1.9 if d.burst > 0 else 1.25):
@@ -1898,12 +1925,12 @@ func _launch() -> void:
 				return
 		hang = maxf(0.6, far / 24.0)
 	elif kick == "punt":
-		far = 26 + 34 * power
+		far = kick_yards(power)
 		hang = 2.5 + far / 34.0
 	else:
-		far = 11 + 66 * power
+		far = kick_yards(power)
 		hang = 1.0 + far / 24.0
-	land = kick_spot + (up * far).rotated(-bend)
+	land = _down_at(far, bend)
 	leave_it = kick == "punt" and land.y < 8
 	if kick == "kickoff" and far < 30:
 		_give_receiver(_nearest(guys.filter(func(g): return g.off), land))
@@ -2059,9 +2086,12 @@ func _judge_goal(t: float) -> void:
 	if ball.y >= 110:
 		var off_line := ball.x - MID
 		var good := absf(off_line) < POST
+		doink = absf(absf(off_line) - POST) < 0.2
+		if doink:
+			good = randf() < 0.5
 		ball_vel = (land - kick_spot).normalized() * 12
 		post_glow = 1
-		_say("Good" if good else ("Wide left" if off_line < 0 else "Wide right"), Vector2(MID, 103), Color("#7be07b" if good else "#ff6b5e"))
+		_say(("In off the post" if good else "Off the post") if doink else "Good" if good else ("Wide left" if off_line < 0 else "Wide right"), Vector2(MID, 103), Color("#7be07b" if good else "#ff6b5e"))
 		slow = 0
 		_end("good" if good else "miss", los, word)
 	elif t >= 1:
@@ -2071,32 +2101,13 @@ func _judge_goal(t: float) -> void:
 		slow = 0
 		_end("miss", los, "Short")
 
-## The arrow first, then the power bar.
-func _draw_meter() -> void:
-	if state != SET or not user_kicks:
-		return
-	var from := to_screen(kick_spot)
-	var turn := deg_to_rad(AIM[kick]) * aim
-	var tip := from + Vector2(0, -230 if kick == "goal" else -150).rotated(turn)
-	draw_line(from, tip, Color("#ffd166"), 4, true)
-	arrow(self, from, tip, Color("#ffd166"), 14)
-	if meter == 1:
-		return
-	var bar := Rect2(VIEW.x / 2 - 160, VIEW.y - 46, 320, 20)
-	draw_rect(bar.grow(4), Color("#10201a"))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * power, bar.size.y)), Color("#7be07b").lerp(Color("#ffd166"), power))
-	draw_rect(bar, Color.WHITE, false, 1.5)
-	if kick == "goal":
-		var x := bar.position.x + bar.size.x * minf(1, power_needed())
-		draw_line(Vector2(x, bar.position.y - 7), Vector2(x, bar.end.y + 7), Color.WHITE, 4)
-
 # ------------------------------------------------------------------ online
 # The host runs every play. It describes the lineup once, then sends a picture of the field
 # many times a second. The guest moves everyone smoothly between pictures.
 
 const STATE := ["state", "kick", "stage", "los", "first_down", "clock", "ball", "in_air", "air_time", "air_total",
 	"throw_from", "land", "handed_off", "rpo", "motion", "returning", "jet", "scheme", "word", "word_at", "word_time", "word_color",
-	"hop", "post_glow", "kick_spot", "kick_time", "hang", "fair", "pitching", "show_move", "choosing"]
+	"hop", "post_glow", "kick_spot", "kick_time", "hang", "fair", "pitching", "show_move", "choosing", "kick_reach", "kick_leg", "swing", "kick_wobble", "doink", "after"]
 
 var picture_age := 0.0
 var ball_seen := Vector2.ZERO

@@ -59,10 +59,16 @@ func _add(text: String, action: Callable, lit := false) -> Button:
 func main_choices() -> void:
 	_clear()
 	_add("Online", chosen.emit.bind(3, 0), true)
-	_add("Full Game", _lengths)
-	_add("Offense Drive", chosen.emit.bind(0, 0))
-	_add("Defense Drive", chosen.emit.bind(1, 0))
+	_add("Solo", _lengths)
+	_add("Testing", _testing)
 	_add("How to Play", help.emit)
+
+## Practice: run your plays as often as you like.
+func _testing() -> void:
+	_clear()
+	_add("Offense", chosen.emit.bind(0, 0), true)
+	_add("Defense", chosen.emit.bind(1, 0), true)
+	_add("Back", main_choices)
 
 func _lengths() -> void:
 	_clear()

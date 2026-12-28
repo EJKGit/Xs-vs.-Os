@@ -4,9 +4,8 @@ extends Node2D
 enum { TITLE, BUILD, SKETCH, PICK, SETUP, KICK, LIVE, RESULT, OVER }
 enum { OFFENSE, DEFENSE, FULL, ONLINE }
 
-const START_LINE := 35.0
+const TEST_LINE := 40.0    ## where every play starts in testing
 const RESULT_TIME := 1.8   ## seconds before the next play menu
-const END_PAUSE := 1.6     ## seconds to see how the drive ended before the menu
 const UNSEEN := {"run": false, "handoff": 0, "routes": [[], [], [], [], []],
 	"spots": [Vector2(-19, -1), Vector2(-2.6, -5.8), Vector2(5.8, -1.2), Vector2(12, -1.4), Vector2(19, -1)]}
 const SNAP_WAIT := 8.0     ## seconds before the computer snaps on its own in a drive
@@ -18,11 +17,12 @@ const SAVE := "user://offense_v4.save"
 const DEFENSE_SAVE := "user://defense_v4.save"
 
 const HELP_OFFENSE := """TEAM
-Make each flex player a receiver (WR), running back (RB) or tight end (TE), then spend all 55 points.
+Make each flex player a receiver (WR), running back (RB) or tight end (TE), then spend all 60 points.
 Click a box to fill up to it. Click the last filled box to take a point back.
 Speed: runs faster. Strength: harder to tackle, better blocker.
 Catching: wins contested balls, reaches farther, drops fewer hard ones.
 Arm strength: faster, longer throws. Accuracy: throws land where you click.
+Kicker: leg adds distance. Accuracy steadies the aim and keeps kicks on line.
 
 DRAWING PLAYS
 Pick a play type and a formation, then drag from a player to draw his route. Click him to erase it: he blocks.
@@ -50,7 +50,7 @@ PLAYING
 Point at a call to see it on the field, then click to pick it. Lines show each X's job.
 Red: rush. Purple: cover that man. Blue: guard that spot.
 Switch players any time: click an X, or press Tab. During a play, Tab takes the X nearest the ball.
-Move: WASD or arrow keys. Your X does his job until you move him.
+Move: WASD or arrow keys. At the snap, your X waits for you. If you switch to another one, he keeps doing his job until you move him.
 Space: dive, or tap it to break a block.
 You see their formation after you pick. Space starts the play.
 The computer snaps by itself after a few seconds.
@@ -58,7 +58,8 @@ The computer snaps by itself after a few seconds.
 
 const HELP_BOTH := """
 KICKS
-Space or click stops the arrow, then the power bar. On field goals, get past the white mark.
+Space or click stops the aim, then the power. Field goals: stop the power in the green to have the distance.
+Punts: red reaches the end zone, which is a touchback. The small field shows where it will land.
 4th down: K kicks, P punts. F: call a fair catch on a punt. Steer away from a kick to let it bounce.
 A very weak kickoff is an onside kick: your team can recover it after 10 yards.
 
@@ -85,7 +86,6 @@ var their_call := "man"    ## the computer's defense on this play
 var last_call := "man"     ## the last defense you picked
 var notes: Computer.Notes  ## what the computer has learned about your defense
 var quarter_length := 180.0
-var drive_timeouts := 3
 var kicking := ""          ## the kick being played: goal, extra, punt, kickoff or empty
 var link: Online           ## the other player, in an online game
 var rival_defense: Team
@@ -106,11 +106,11 @@ var passes := 0.0
 var current := 0
 var screen := TITLE
 var down := 1
-var los := START_LINE
-var sticks := START_LINE + 10
+var los := TEST_LINE
+var sticks := TEST_LINE + 10
 var plays_run := 0
 var result_timer := 0.0
-var over_timer := 0.0
+var tests: VBoxContainer    ## the buttons down the right side in testing
 
 var layer: CanvasLayer
 var page: Control           ## the team or drawing screen, while one is open
@@ -153,6 +153,10 @@ func _build_ui() -> void:
 	stop_button = _side_button("Timeout", call_timeout, 300)
 	spike_button = _side_button("Spike", func(): _pick({"kick": "spike"}) if online() else _announce(game.spike()), 350)
 	kneel_button = _side_button("Kneel", func(): _pick({"kick": "kneel"}) if online() else _announce(game.kneel()), 400)
+	tests = VBoxContainer.new()
+	tests.position = Vector2(1132, 90)
+	tests.add_theme_constant_override("separation", 8)
+	layer.add_child(tests)
 	banner = UI.label(layer, "", 28, Rect2(160, 60, 960, 150))
 	banner.add_theme_constant_override("outline_size", 12)
 	banner.add_theme_color_override("font_outline_color", Color("#10201a"))
@@ -193,8 +197,8 @@ func _build_ui() -> void:
 	quit.position = Vector2(1040, 624)
 	quit.size = Vector2(150, 40)
 	help.add_child(quit)
-	help_text = UI.label(help, "", 14, Rect2(28, 22, 560, 640), HORIZONTAL_ALIGNMENT_LEFT)
-	help_more = UI.label(help, "", 14, Rect2(622, 22, 560, 640), HORIZONTAL_ALIGNMENT_LEFT)
+	help_text = UI.label(help, "", 13, Rect2(28, 22, 560, 640), HORIZONTAL_ALIGNMENT_LEFT)
+	help_more = UI.label(help, "", 13, Rect2(622, 22, 560, 640), HORIZONTAL_ALIGNMENT_LEFT)
 	for l in [help_text, help_more]:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -240,23 +244,22 @@ func _close() -> void:
 
 func _update_hud() -> void:
 	hud.visible = screen in [PICK, SETUP, KICK, LIVE, RESULT]
-	board.visible = hud.visible
+	board.visible = hud.visible and game != null
 	stop_button.visible = hud.visible and can_timeout()
-	stop_button.position.y = 300 if game else 90
+	tests.visible = testing() and screen == PICK
 	var mine: bool = hud.visible and game != null and on_offense and screen in [PICK, SETUP] and not game.converting
 	spike_button.visible = mine and game.can_spike()
 	kneel_button.visible = mine and game.can_kneel()
 	if not hud.visible:
 		return
 	board.game = game
-	board.left = drive_timeouts
 	board.play_clock = game != null and not game.converting and (screen in [PICK, SETUP] or (screen == KICK and kicking in ["goal", "punt"]))
 	board.queue_redraw()
 	var need := "goal" if sticks >= 100 else str(maxi(1, ceili(sticks - los)))
 	hud.text = "%s and %s\n%s" % [["1st", "2nd", "3rd", "4th"][mini(down, 4) - 1], need, _spot_text(los)]
 	if game and los == 97.0 and sticks == 100.0 and (game.converting or screen == RESULT):
 		hud.text = "Conversion"
-	if screen in [KICK, LIVE] and kicking != "":
+	if screen in [KICK, LIVE, RESULT] and kicking != "":
 		hud.text = {"goal": "Field goal\n%d yards" % _kick_distance(), "extra": "Extra point", "punt": "Punt", "kickoff": "Kickoff"}[kicking]
 
 func _spot_text(y: float) -> String:
@@ -323,8 +326,8 @@ func pack_team(t: Team) -> Dictionary:
 	return {"kinds": t.kinds, "skills": t.skills, "names": t.names}
 
 static func _unpack(d: Dictionary, t: Team) -> Team:
-	for k in d:
-		t.set(k, d[k])
+	for part in ["kinds", "names", "skills"]:   # anyone missing from an older save keeps his empty skills
+		t.get(part).merge(d[part], true)
 	return t
 
 func take_rival(d: Dictionary) -> void:
@@ -518,9 +521,7 @@ func _load_team(path: String, t: Team) -> Dictionary:
 	var d = f.get_var() if f else null
 	if not d is Dictionary or not d.has_all(["kinds", "skills", "names", "plays"]):
 		return {}
-	t.kinds = d.kinds
-	t.skills = d.skills
-	t.names = d.names
+	_unpack(d, t)
 	return d
 
 func draw_plays() -> void:
@@ -642,7 +643,7 @@ func _show_conversion() -> void:
 # ------------------------------------------------------------------ timeouts and the clock
 
 func _timeouts_left(who := 0) -> int:
-	return game.timeouts[who] if game else drive_timeouts
+	return game.timeouts[who] if game else 0
 
 ## At the line, a timeout lets you pick again. Between plays, it stops the clock.
 func can_timeout(who := 0) -> bool:
@@ -661,10 +662,7 @@ func call_timeout() -> void:
 		else:
 			timeout_by(0)
 		return
-	if game:
-		game.timeout(0)
-	else:
-		drive_timeouts -= 1
+	game.timeout(0)
 	if screen == SETUP:
 		redo = true
 		shown_play = rival_play
@@ -758,15 +756,15 @@ func start_kick(what: String, yours: bool) -> void:
 	if what == "extra":
 		line = 85.0
 	elif what == "kickoff":
-		line = game.kick_line
+		line = game.kick_line if game else 35.0
 	var plan := {}
 	if not yours and not online():
 		if kind == "goal":
 			var yards := 110 - (line - 7)
-			plan = Field.computer_plan("goal", randf() < (0.95 if what == "extra" else Game.kick_odds(roundi(yards))), yards)
+			plan = Field.computer_plan("goal", randf() < (0.95 if what == "extra" else Game.odds_for(roundi(yards), rival)), yards)
 		else:
-			plan = Field.computer_plan(kind, true, 113 - line, game.computer_onside())
-	field.setup_kick(kind, line, yours, null if kind == "goal" else (rival if yours else team), plan)
+			plan = Field.computer_plan(kind, true, 113 - line, game != null and game.computer_onside())
+	field.setup_kick(kind, line, yours, null if kind == "goal" else (rival if yours else team), plan, team if yours else rival)
 	screen = KICK
 	snap_timer = 1.5
 	if hosting():
@@ -792,8 +790,8 @@ func _on_kick_over(kind: String, spot: float, text: String) -> void:
 	var what := kicking
 	var words := ""
 	if game == null:
-		_finish("Field goal good" if kind == "good" else "Field goal missed\n" + text)
-		over_timer += 0.6
+		_test_over(text)
+		result_timer += 0.6
 		return
 	match what:
 		"extra":
@@ -808,25 +806,58 @@ func _on_kick_over(kind: String, spot: float, text: String) -> void:
 
 # ------------------------------------------------------------------ the drive
 
+## Testing has no game: every play starts from the same place, for as long as you like.
+func testing() -> bool:
+	return game == null and mode in [OFFENSE, DEFENSE]
+
 func start_defense() -> void:
-	rival = Computer.build_team()
-	notes = Computer.Notes.new()
 	start_drive(false)
 
 func start_drive(offense := true) -> void:
+	_close()
+	mode = OFFENSE if offense else DEFENSE
 	on_offense = offense
 	field.user_offense = offense
-	_close()
-	down = 1
-	los = START_LINE
-	sticks = los + 10
-	drive_timeouts = 3
+	if rival == null or not offense:
+		rival = Computer.build_team()
+	if team == null:   # someone has to return the kicks
+		team = Computer.build_team()
+	notes = Computer.Notes.new()
 	redo = false
 	plays_run = 0
 	used = [0, 0, 0, 0, 0]
 	runs = 0.0
 	passes = 0.0
+	for c in tests.get_children():
+		tests.remove_child(c)
+		c.queue_free()
+	if offense:
+		_test_button("Edit Plays", draw_plays)
+		_test_button("Edit Team", build_team)
+		_test_button("Field Goal", func():
+			los = randf_range(62, 84)
+			start_kick("goal", true))
+		_test_button("Punt", func():
+			los = randf_range(20, 55)
+			start_kick("punt", true))
+		_test_button("Kickoff", start_kick.bind("kickoff", true))
+	else:
+		_test_button("Edit Team", build_defense)
+		_test_button("Punt Return", func():
+			los = randf_range(20, 45)
+			start_kick("punt", false))
+		_test_button("Kick Return", start_kick.bind("kickoff", false))
 	show_plays()
+
+func _test_button(text: String, action: Callable) -> void:
+	var b := UI.button(text, action, 15, false)
+	b.custom_minimum_size = Vector2(136, 40)
+	tests.add_child(b)
+
+func _test_over(text: String) -> void:
+	screen = RESULT
+	result_timer = RESULT_TIME
+	banner.text = _not_twice(text)
 
 func show_plays() -> void:
 	if guest():
@@ -860,6 +891,11 @@ func show_plays() -> void:
 			return _show_conversion()
 		if not on_offense and _computer_special():
 			return
+	else:
+		# On defense, the computer faces a different down each time.
+		down = 1 if on_offense else [1, 1, 2, 2, 3].pick_random()
+		los = TEST_LINE
+		sticks = los + (10.0 if on_offense or down == 1 else float([2, 4, 7, 10].pick_random()))
 	_show_cards()
 
 ## Online: the choices for this down, whichever side of the ball you are on.
@@ -892,9 +928,6 @@ func _show_cards() -> void:
 
 ## You pick a defense without seeing their formation. The preview uses an ordinary one.
 func _show_calls() -> void:
-	if game == null and down == 4 and los >= 63 and sticks - los > 1.5:
-		start_kick("goal", false)
-		return
 	var fresh := plays_run == 0
 	picking = 0.0
 	if not online() and (not redo or randf() > SAME_PLAY):
@@ -998,45 +1031,15 @@ func _on_play_over(kind: String, spot: float, text: String) -> void:
 		_announce(game.play(kind, spot, text))
 		return
 	match kind:
-		"td":
-			return _finish("Touchdown!")
-		"int":
-			return _finish("Intercepted")
-		"int_td":
-			return _finish("Intercepted\nReturned for a touchdown")
-		"incomplete":
+		"td", "int_td":
+			text = "Touchdown!" if kind == "td" else "Returned for a touchdown"
+		"int", "incomplete":
 			pass
 		_:
-			if spot <= 0:
-				return _finish("Safety")
 			var gain := roundi(spot - los)
 			text = ("Sacked, " if text.contains("sacked") else "") + ("No gain" if gain == 0 else "%+d" % gain)
-			los = minf(spot, 99.5)
-	if los >= sticks:
-		down = 1
-		sticks = minf(los + 10, 100)
-		text += "\nFirst down"
-	else:
-		down += 1
-		if down > 4:
-			return _finish("Turnover on downs")
-	screen = RESULT
-	result_timer = RESULT_TIME
-	banner.text = _not_twice(text)
+	_test_over(text)
 
-func _finish(heading: String) -> void:
-	screen = OVER
-	banner.text = heading
-	_clear_menu(270)
-	menu.visible = false
-	over_timer = END_PAUSE
-	_button("Play again", start_drive if on_offense else start_defense)
-	if on_offense:
-		_button("Change plays", draw_plays, false)
-		_button("Change team", build_team, false)
-	else:
-		_button("Change team", build_defense, false)
-	_button("Menu", show_title, false)
 
 func _can_kick() -> bool:
 	return (down == 4 or (game != null and game.last_second())) and los >= 60 and not (game and game.converting)
@@ -1079,11 +1082,6 @@ func _process(delta: float) -> void:
 		snap_timer -= delta * (FAST if _milking() else 1.0)
 		if snap_timer <= 0:
 			go_live()
-	if screen == OVER and not menu.visible and not help.visible:
-		over_timer -= delta
-		if over_timer <= 0:
-			banner.text = "\n" + banner.text
-			menu.visible = true
 	if screen == RESULT and not _paused() and not guest():
 		result_timer -= delta
 		if result_timer <= 0:
