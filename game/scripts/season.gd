@@ -18,21 +18,21 @@ const PACE := [0.94, 0.97, 1.0, 1.02, 1.04]         ## how fast they are next to
 ## The rivals. You and the first three are the East, the next four the North, then the South and the West.
 ## style changes what they like to call: run, quick, deep on offense, and any defensive call by name.
 const RIVALS := [
-	{"name": "Bulls", "logo": "bull", "stars": 2, "about": "Runs the ball a lot", "color": Color("#8a5a3c"), "style": {"run_more": 0.22, "run": 1.5}},
-	{"name": "Foxes", "logo": "fox", "stars": 3, "about": "Quick, short passes", "color": Color("#b5652b"), "style": {"run_more": -0.12, "quick": 2.2, "press": 2.0}},
-	{"name": "Miners", "logo": "picks", "stars": 4, "about": "Hard to run against", "color": Color("#6b6f78"), "style": {"run_more": 0.12, "run": 2.4}},
-	{"name": "Herons", "logo": "heron", "stars": 1, "about": "Young team, still learning", "color": Color("#4a7fa5"), "style": {}},
-	{"name": "Owls", "logo": "owl", "stars": 2, "about": "Keeps everything in front", "color": Color("#7d6b4a"), "style": {"cover 4": 2.6, "zone": 1.5}},
-	{"name": "Sharks", "logo": "fin", "stars": 3, "about": "Loves to throw deep", "color": Color("#2f6f8f"), "style": {"run_more": -0.08, "deep": 2.4, "cover 2": 1.8}},
-	{"name": "Yetis", "logo": "bigfoot", "stars": 5, "about": "Good at everything", "color": Color("#7a5fa8"), "style": {}},
-	{"name": "Vipers", "logo": "viper", "stars": 2, "about": "Blitzes often", "color": Color("#4f8a4a"), "style": {"blitz": 2.6, "double blitz": 3.0}},
-	{"name": "Comets", "logo": "comet", "stars": 3, "about": "Passes on almost every down", "color": Color("#3b55a0"), "style": {"run_more": -0.25}},
-	{"name": "Scorpions", "logo": "scorpion", "stars": 3, "about": "Crowds your receivers", "color": Color("#a03b3b"), "style": {"press": 3.5, "man": 1.4}},
-	{"name": "Wolves", "logo": "wolf", "stars": 4, "about": "Blitzes, then throws deep", "color": Color("#56657a"), "style": {"deep": 2.0, "blitz": 2.0, "double blitz": 2.0}},
-	{"name": "Geckos", "logo": "gecko", "stars": 1, "about": "Takes big chances", "color": Color("#3f9a7c"), "style": {"deep": 2.6, "blitz": 1.8}},
-	{"name": "Moose", "logo": "moose", "stars": 2, "about": "Slow and steady runs", "color": Color("#6e4a35"), "style": {"run_more": 0.18, "zone": 1.6}},
-	{"name": "Knights", "logo": "helmet", "stars": 4, "about": "Gives up nothing deep", "color": Color("#8a8f3c"), "style": {"run_more": 0.08, "cover 2": 2.0, "cover 4": 2.4}},
-	{"name": "Dragons", "logo": "flame", "stars": 5, "about": "No weak spots", "color": Color("#a8402f"), "style": {"blitz": 1.4}},
+	{"name": "Bulls", "logo": "bull", "spare": "horseshoe", "stars": 2, "about": "Runs the ball a lot", "color": Color("#8a5a3c"), "style": {"run_more": 0.22, "run": 1.5}},
+	{"name": "Foxes", "logo": "fox", "spare": "paw", "stars": 3, "about": "Quick, short passes", "color": Color("#b5652b"), "style": {"run_more": -0.12, "quick": 2.2, "press": 2.0}},
+	{"name": "Miners", "logo": "picks", "spare": "hammer", "stars": 4, "about": "Hard to run against", "color": Color("#6b6f78"), "style": {"run_more": 0.12, "run": 2.4}},
+	{"name": "Herons", "logo": "heron", "spare": "eagle", "stars": 1, "about": "Young team, still learning", "color": Color("#4a7fa5"), "style": {}},
+	{"name": "Owls", "logo": "owl", "spare": "pine", "stars": 2, "about": "Keeps everything in front", "color": Color("#7d6b4a"), "style": {"cover 4": 2.6, "zone": 1.5}},
+	{"name": "Sharks", "logo": "fin", "spare": "fish", "stars": 3, "about": "Loves to throw deep", "color": Color("#2f6f8f"), "style": {"run_more": -0.08, "deep": 2.4, "cover 2": 1.8}},
+	{"name": "Yetis", "logo": "bigfoot", "spare": "snowflake", "stars": 5, "about": "Good at everything", "color": Color("#7a5fa8"), "style": {}},
+	{"name": "Vipers", "logo": "viper", "spare": "skull", "stars": 2, "about": "Blitzes often", "color": Color("#4f8a4a"), "style": {"blitz": 2.6, "double blitz": 3.0}},
+	{"name": "Comets", "logo": "comet", "spare": "rocket", "stars": 3, "about": "Passes on almost every down", "color": Color("#3b55a0"), "style": {"run_more": -0.25}},
+	{"name": "Scorpions", "logo": "scorpion", "spare": "cactus", "stars": 3, "about": "Crowds your receivers", "color": Color("#a03b3b"), "style": {"press": 3.5, "man": 1.4}},
+	{"name": "Wolves", "logo": "wolf", "spare": "moon", "stars": 4, "about": "Blitzes, then throws deep", "color": Color("#56657a"), "style": {"deep": 2.0, "blitz": 2.0, "double blitz": 2.0}},
+	{"name": "Geckos", "logo": "gecko", "spare": "frog", "stars": 1, "about": "Takes big chances", "color": Color("#3f9a7c"), "style": {"deep": 2.6, "blitz": 1.8}},
+	{"name": "Moose", "logo": "moose", "spare": "axe", "stars": 2, "about": "Slow and steady runs", "color": Color("#6e4a35"), "style": {"run_more": 0.18, "zone": 1.6}},
+	{"name": "Knights", "logo": "helmet", "spare": "swords", "stars": 4, "about": "Gives up nothing deep", "color": Color("#8a8f3c"), "style": {"run_more": 0.08, "cover 2": 2.0, "cover 4": 2.4}},
+	{"name": "Dragons", "logo": "flame", "spare": "bat", "stars": 5, "about": "No weak spots", "color": Color("#a8402f"), "style": {"blitz": 1.4}},
 ]
 
 var length := 180.0         ## seconds in a quarter
@@ -161,8 +161,13 @@ static func _build_defense(r: Dictionary) -> Team:
 			t.put(p[0], p[1], t.skills[p[0]][p[1]] + 1)
 	return t
 
+## A rival never wears your logo. If you took his, he uses his spare one.
 func rival(i: int) -> Dictionary:
-	return RIVALS[i - 1]
+	var r: Dictionary = RIVALS[i - 1]
+	if Badge.mine.get("logo") == r.logo:
+		r = r.duplicate()
+		r.logo = r.spare
+	return r
 
 # ------------------------------------------------------------------ what is next
 
@@ -184,7 +189,7 @@ func at_home() -> bool:
 	return games_now().any(func(g): return g[0] == 0)
 
 func badge_of(i: int) -> Dictionary:
-	return RIVALS[i - 1] if i > 0 else Badge.mine
+	return rival(i) if i > 0 else Badge.mine
 
 func name_of(i: int) -> String:
 	return RIVALS[i - 1].name if i > 0 else Badge.my_name()
