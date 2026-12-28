@@ -91,6 +91,7 @@ var season: Season
 var style := {}            ## what the team you are playing likes to call
 var link: Online           ## the other player, in an online game
 var rival_defense: Team
+var rival_badge := {}
 var rival_plays: Array = []
 var rival_used := [0, 0, 0, 0, 0]
 var guest_call := "man"
@@ -141,6 +142,7 @@ func _ready() -> void:
 				var e := InputEventKey.new()
 				e.physical_keycode = k
 				InputMap.action_add_event(a, e)
+	Badge.start()
 	_build_ui()
 	field.play_over.connect(_on_play_over)
 	field.kicked.connect(_kick_ready)
@@ -338,6 +340,7 @@ func take_rival(d: Dictionary) -> void:
 	rival = _unpack(d.team, Team.new())
 	rival_defense = _unpack(d.defense, Team.new(true))
 	rival_plays = d.plays
+	rival_badge = Badge.check(d.get("badge"))
 
 ## Both players are in. The host starts the game, and the guest gets a copy to look at.
 func link_start() -> void:
@@ -345,11 +348,25 @@ func link_start() -> void:
 		start_game()
 		return
 	_close()
+	_dress_field()
 	game = Game.new(link.length)
 	field.team = team
 	game.names = ["You", "Opponent"]
 	banner.text = ""
 	_clear_menu()
+
+## Whose field it is, and the names and logos on the scoreboard. Online, the room's maker is at home.
+func _dress_field() -> void:
+	var foe := {}
+	var here := true
+	if online():
+		foe = rival_badge
+		here = link.hosting
+	elif season:
+		foe = Badge.check(season.badge_of(season.opponent()))
+		here = season.at_home()
+	Turf.home = Badge.mine if here else foe
+	board.badges = [Badge.mine, foe]
 
 func link_sync() -> void:
 	if screen in [PICK, SETUP, KICK, LIVE, RESULT]:
@@ -480,7 +497,7 @@ func show_title() -> void:
 		my_defense = null
 		plays = []
 	style = {}
-	Turf.theirs = Turf.BLUE
+	Turf.home = {}
 	game = null
 	screen = TITLE
 	_close()
@@ -489,7 +506,14 @@ func show_title() -> void:
 	var t := TitleScreen.new(quarter_length)
 	t.chosen.connect(_begin)
 	t.help.connect(toggle_help)
+	t.name_team.connect(name_team.bind(show_title))
 	_open(t)
+
+## Name your team and pick its logo.
+func name_team(after: Callable) -> void:
+	var p := BadgeScreen.new()
+	p.done.connect(after)
+	_open(p)
 
 ## The team screen opens with your last team already filled in.
 func build_team() -> void:
@@ -588,7 +612,10 @@ func _open_season(fresh: bool) -> void:
 		return
 	season = Season.new()
 	season.start(quarter_length)
-	build_team()
+	if Badge.mine:
+		build_team()
+	else:
+		name_team(build_team)
 
 ## Your season team is complete, so its pages lead back to the season.
 func season_ready() -> bool:
@@ -610,7 +637,7 @@ func _season_page() -> void:
 	var p := SeasonScreen.new(season, [team.left(), my_defense.left()])
 	p.play.connect(start_game)
 	p.leave.connect(show_title)
-	p.edit.connect(func(what: String): {"offense": build_team, "plays": draw_plays, "defense": build_defense}[what].call())
+	p.edit.connect(func(what: String): {"offense": build_team, "plays": draw_plays, "defense": build_defense, "badge": name_team.bind(_season_page)}[what].call())
 	p.restart.connect(func():
 		Season.erase()
 		show_title()
@@ -634,9 +661,9 @@ func start_game() -> void:
 			rival.pace = Season.PACE[r.stars - 1]
 			rival_defense.pace = rival.pace
 			style = r.style
-			Turf.theirs = r.color
 		else:
 			rival = Computer.build_team(Computer.FULL_GAME_POINTS)
+	_dress_field()
 	game = Game.new(quarter_length)
 	breeze = Vector2.from_angle(randf() * TAU) * randf_range(2, 14)
 	if online():
@@ -926,6 +953,7 @@ func start_defense() -> void:
 func start_drive(offense := true) -> void:
 	_close()
 	mode = OFFENSE if offense else DEFENSE
+	Turf.home = Badge.mine
 	on_offense = offense
 	field.user_offense = offense
 	if rival == null or not offense:

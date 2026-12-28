@@ -6,6 +6,7 @@ const DIM := Color(1, 1, 1, 0.45)
 const GOLD := Color("#ffd166")
 
 var game: Game
+var badges := [{}, {}]     ## each side's name, logo and color, if it has one
 var left := 3              ## your timeouts
 var play_clock := false    ## show the play clock, between plays
 
@@ -21,7 +22,9 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	for i in 2:
 		var y := 18.0 + i * 82
-		_text(font, y, game.names[i], 16, Color.WHITE if game.side == i else DIM)
+		_text(font, y, badges[i].name if badges[i] else game.names[i], 16, Color.WHITE if game.side == i else DIM)
+		if badges[i]:
+			Badge.disc(self, badges[i], Vector2(28, y + 20), 15)
 		_text(font, y + 30, str(game.score[i]), 30, Color.WHITE)
 		_dots(y + 46, game.timeouts[i], 3)
 	_text(font, 192, game.clock_text(), 22, Color.WHITE if game.ticking else DIM)

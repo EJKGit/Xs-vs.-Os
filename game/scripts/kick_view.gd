@@ -127,7 +127,7 @@ static func _grass(f: Field, r: Rect2, far: float) -> void:
 		var next := d - (10.0 if strip == 0 else 5.0)
 		var low := minf(_see(0, 0, maxf(next, 5)).y, r.end.y)
 		if top < r.end.y:
-			f.draw_rect(Rect2(r.position.x, top, r.size.x, low - top), Turf.theirs if strip == 0 else Turf.GRASS[strip % 2].lightened(0.04))
+			f.draw_rect(Rect2(r.position.x, top, r.size.x, low - top), Turf.zone(false) if strip == 0 else Turf.GRASS[strip % 2].lightened(0.04))
 			f.draw_line(Vector2(r.position.x, top), Vector2(r.end.x, top), Color(1, 1, 1, 0.8 if strip < 2 else 0.3), 2.5 if strip < 2 else 1.5)
 			if strip > 1:
 				for s in [-3.1, 3.1]:
@@ -266,9 +266,9 @@ static func _map(f: Field) -> void:
 	for i in 12:
 		var c: Color = Turf.GRASS[i % 2]
 		if i == 0:
-			c = Turf.OURS
+			c = Turf.zone(true)
 		elif i == 11:
-			c = Turf.theirs
+			c = Turf.zone(false)
 		f.draw_rect(Rect2(MAP.position.x, MAP.position.y + (11 - i) * tall, MAP.size.x, tall + 0.5), c)
 	for y in range(0, 101, 10):
 		var s := MAP.end.y - (y + 10) / 120.0 * MAP.size.y
@@ -307,7 +307,7 @@ static func _from_above(f: Field) -> void:
 		var top := maxf(_above(0, f.kick_spot.y - y).y, r.position.y)
 		var low := minf(_above(0, f.kick_spot.y - y - 10).y, r.end.y)
 		if low > top:
-			f.draw_rect(Rect2(left, top, right - left, low - top), Turf.theirs if y < 0 else Turf.GRASS[(y / 10) % 2].lightened(0.03))
+			f.draw_rect(Rect2(left, top, right - left, low - top), Turf.zone(false) if y < 0 else Turf.GRASS[(y / 10) % 2].lightened(0.03))
 	for y in range(-10, 101, 5):
 		var at := _above(0, f.kick_spot.y - y).y
 		if at < r.position.y or at > r.end.y or y == -5:

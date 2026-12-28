@@ -167,7 +167,7 @@ func _lost(words: String) -> void:
 ## Sends your team and plays, and says you are ready to go.
 func ready_up() -> void:
 	my_ready = true
-	send({"t": "ready", "team": main.pack_team(main.team), "defense": main.pack_team(main.my_defense), "plays": main.plays, "length": length})
+	send({"t": "ready", "team": main.pack_team(main.team), "defense": main.pack_team(main.my_defense), "plays": main.plays, "badge": Badge.mine, "length": length})
 	_start_if_ready()
 
 func _start_if_ready() -> void:

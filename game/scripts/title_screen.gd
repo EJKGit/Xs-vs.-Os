@@ -4,6 +4,7 @@ extends Control
 
 signal chosen(mode: int, minutes: int)
 signal help
+signal name_team
 
 const BOARD := Color("#14231d")
 const CHALK := Color(1, 1, 1, 0.9)
@@ -39,7 +40,7 @@ func _ready() -> void:
 	var title := UI.label(self, "Xs and Os", 78, Rect2(96, 92, 520, 110), HORIZONTAL_ALIGNMENT_LEFT)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	list = VBoxContainer.new()
-	list.position = Vector2(100, 262)
+	list.position = Vector2(100, 238)
 	list.size = Vector2(320, 0)
 	list.add_theme_constant_override("separation", 12)
 	add_child(list)
@@ -61,6 +62,7 @@ func main_choices() -> void:
 	_add("Online", chosen.emit.bind(3, 0), true)
 	_add("Solo", _solo)
 	_add("Testing", _testing)
+	_add("My Team", name_team.emit)
 	_add("How to Play", help.emit)
 
 ## Practice: run your plays as often as you like.

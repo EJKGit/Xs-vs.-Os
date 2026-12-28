@@ -33,7 +33,7 @@ func _ready() -> void:
 		b.size = Vector2(NEXT.size.x - 48, 64)
 		add_child(b)
 	var x := 56.0
-	for c in [["offense", "Offense", spare[0]], ["plays", "Plays", 0], ["defense", "Defense", spare[1]]]:
+	for c in [["offense", "Offense", spare[0]], ["plays", "Plays", 0], ["defense", "Defense", spare[1]], ["badge", Badge.my_name() if Badge.mine else "Name", 0]]:
 		if foe < 0:
 			break
 		_bottom(c[1] + (" +%d" % c[2] if c[2] > 0 else ""), x, func(): edit.emit(c[0]), c[2] > 0)
@@ -80,7 +80,7 @@ func _draw_next() -> void:
 	var foe := season.opponent()
 	if foe < 0:
 		var won := season.champion == 0
-		_text(at + Vector2(0, 70), "Champions!" if won else season.teams[season.champion].name, 40, GOLD)
+		_text(at + Vector2(0, 70), "Champions!" if won else season.name_of(season.champion), 40, GOLD)
 		if not won:
 			_text(at + Vector2(0, 104), "won the championship", 19, DIM)
 		_text(at + Vector2(0, 170), "You finished %s" % season.record_of(0), 22)
@@ -88,9 +88,10 @@ func _draw_next() -> void:
 		return
 	var r := season.rival(foe)
 	draw_rect(Rect2(NEXT.position + Vector2(24, 28), Vector2(8, 92)), r.color.lightened(0.15))
-	_text(at + Vector2(24, 48), "Next, division game" if Season.division_of(foe) == 0 and season.stage == "season" else "Next", 16, DIM)
-	_text(at + Vector2(24, 88), r.name, 40)
+	_text(at + Vector2(24, 48), ("Home" if season.at_home() else "Away") + (", division game" if Season.division_of(foe) == 0 and season.stage == "season" else ""), 16, DIM)
+	_text(at + Vector2(24, 88), r.name, 34)
 	stars(self, at + Vector2(33, 112), r.stars, 9)
+	Badge.disc(self, r, Vector2(NEXT.end.x - 62, NEXT.position.y + 236 - 162), 36)
 	_text(at + Vector2(0, 170), r.about, 19)
 	_text(at + Vector2(0, 224), "Their record", 16, DIM)
 	_text(at + Vector2(0, 252), season.record_of(foe), 26)
@@ -116,10 +117,13 @@ func _draw_table() -> void:
 				_glow(Rect2(x + 4, row - 24, 256, 34))
 			var c := GOLD if i == 0 else Color.WHITE
 			if i in inside:
-				draw_circle(Vector2(x + 14, row - 6), 3.5, Color("#7be07b"))
-			_text(Vector2(x + 26, row), t.name, 19, c)
+				draw_circle(Vector2(x + 8, row - 6), 3.2, Color("#7be07b"))
+			var b := season.badge_of(i)
+			if b:
+				Badge.disc(self, b, Vector2(x + 30, row - 6), 12)
+			_text(Vector2(x + 48, row), season.name_of(i), 18, c, 142)
 			if i > 0:
-				stars(self, Vector2(x + 128, row - 6), t.stars, 5.5)
+				stars(self, Vector2(x + 144, row - 6), t.stars, 4.6)
 			_text(Vector2(x + 190, row), str(t.w), 19, c, 34, HORIZONTAL_ALIGNMENT_CENTER)
 			_text(Vector2(x + 222, row), str(t.l), 19, c, 34, HORIZONTAL_ALIGNMENT_CENTER)
 	draw_circle(Vector2(TABLE.position.x + 22, TABLE.end.y - 21), 3.5, Color("#7be07b"))
@@ -149,18 +153,20 @@ func _draw_list() -> void:
 			rows.append([name, season.opponent(), last + k])
 	for n in rows.size():
 		var row := y + 31 + n * 26
+		var games: Array = season.weeks[rows[n][2]] if rows[n][2] < last else (season.results[rows[n][2]] if rows[n][2] < season.results.size() else season.pairs)
+		var home := games.any(func(g): return g[0] == 0)
 		var now: bool = rows[n][2] == season.results.size() and season.stage != "over"
 		if now:
 			_glow(Rect2(LIST.position.x + 8, row - 19, LIST.size.x - 16, 26))
 		_text(Vector2(x, row), rows[n][0], 14, DIM)
-		_text(Vector2(x + 40, row), season.teams[rows[n][1]].name, 17, GOLD if now else Color.WHITE)
+		_text(Vector2(x + 40, row), ("" if home else "at ") + season.name_of(rows[n][1]), 17, GOLD if now else Color.WHITE)
 		if rows[n][2] < season.results.size():
 			for g in season.results[rows[n][2]]:
 				if 0 in [g[0], g[1]]:
 					var us: int = g[2] if g[0] == 0 else g[3]
 					var them: int = g[3] if g[0] == 0 else g[2]
-					_text(Vector2(x + 130, row), "W" if us > them else "L", 17, Color("#7be07b") if us > them else Color("#ff6b5e"), 24, HORIZONTAL_ALIGNMENT_CENTER)
-					_text(Vector2(x + 154, row), "%d-%d" % [us, them], 16, Color.WHITE, 66, HORIZONTAL_ALIGNMENT_RIGHT)
+					_text(Vector2(x + 138, row), "W" if us > them else "L", 17, Color("#7be07b") if us > them else Color("#ff6b5e"), 24, HORIZONTAL_ALIGNMENT_CENTER)
+					_text(Vector2(x + 158, row), "%d-%d" % [us, them], 15, Color.WHITE, 62, HORIZONTAL_ALIGNMENT_RIGHT)
 
 ## A row of five stars, filled up to n.
 static func stars(on: CanvasItem, at: Vector2, n: int, r: float) -> void:
