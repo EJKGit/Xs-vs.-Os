@@ -60,11 +60,17 @@ static func _back(p: Dictionary) -> int:
 
 ## A run needs a path for the runner. A pass needs at least one route. An RPO needs both.
 static func ready_to_run(p: Dictionary) -> bool:
+	return missing(p) == ""
+
+## What this play still needs, or nothing if it is ready.
+static func missing(p: Dictionary) -> String:
 	if not p.run:
-		return p.routes.any(func(r): return not r.is_empty())
+		return "" if p.routes.any(func(r): return not r.is_empty()) else "Draw a route"
 	if p.routes[p.handoff].is_empty():
-		return false
-	return not p.get("rpo", false) or p.routes.filter(func(r): return not r.is_empty()).size() > 1
+		return "Draw the runner's path"
+	if p.get("rpo", false) and p.routes.filter(func(r): return not r.is_empty()).size() < 2:
+		return "Draw a receiver's route"
+	return ""
 
 func _tools() -> void:
 	if tools:
@@ -87,14 +93,16 @@ func _tools() -> void:
 		y += 29
 	_tool("Draw", Rect2(1130, 474, 67, 32), _pick.bind(false), not moving)
 	_tool("Move", Rect2(1203, 474, 67, 32), _pick.bind(true), moving)
-	_tool("Clear", Rect2(1130, 510, 140, 30), clear, false)
+	_tool("Clear", Rect2(1130, 510, 67, 30), clear, false, 14)
+	_tool("Auto", Rect2(1203, 510, 67, 30), auto, false, 14)
 	if p.run:   # how the line blocks
 		var x := 1130
 		for b in ["gap", "zone", "pull"]:
 			_tool(b.capitalize(), Rect2(x, 554, 45, 32), _set_block.bind(b), p.get("block", "gap") == b, 13)
 			x += 47
-	var next := _tool("Start" if _all_drawn() else "Next", Rect2(1130, 606, 140, 50), _next, true)
-	next.disabled = not ready_to_run(p)
+	_tool("Start" if _all_drawn() else "Next", Rect2(1130, 606, 140, 50), _next, ready_to_run(p))
+	var need := UI.label(tools, missing(p), 14, Rect2(1124, 662, 152, 44))
+	need.add_theme_color_override("font_color", Color("#ffd166"))
 
 func _tool(text: String, area: Rect2, action: Callable, lit: bool, px := 16) -> Button:
 	var b := UI.button(text, action, px, lit)
@@ -176,6 +184,26 @@ func open(i: int) -> void:
 
 func clear() -> void:
 	plays[now].routes = [[], [], [], [], []]
+	_refresh()
+
+## Fills in a ready-made play of the same kind.
+func auto() -> void:
+	var p: Dictionary = plays[now]
+	var kind := "pass"
+	if p.run:
+		kind = "rpo" if p.get("rpo", false) else ("jet" if is_jet(p) else "run")
+	var choices := Computer.PLAYS.filter(func(c):
+		var its: String = "jet" if c.has("back") else (c.type if c.type in ["run", "rpo"] else "pass")
+		return its == kind)
+	var c: Dictionary = choices.pick_random()
+	p.formation = c.formation
+	p.spots = team.line_up(c.formation)
+	p.routes = c.routes.duplicate(true)
+	p.handoff = c.get("back", 1)
+	if p.run and not is_jet(p) and p.spots[p.handoff].y >= Team.BACKFIELD:
+		p.handoff = _back(p)
+	if p.run and p.routes[p.handoff].is_empty():
+		p.routes[p.handoff] = [Vector2(2, 7), Vector2(2, 18)]
 	_refresh()
 
 func _next() -> void:
@@ -270,7 +298,11 @@ func _release() -> void:
 			var at: Vector2 = plays[now].spots[held]
 			var line := tidy(stroke)
 			# A plain click wipes his route.
-			plays[now].routes[held] = line.slice(1).map(func(p): return p - at) if line.size() > 1 and _length(stroke) > 1.5 else []
+			var play: Dictionary = plays[now]
+			play.routes[held] = line.slice(1).map(func(p): return p - at) if line.size() > 1 and _length(stroke) > 1.5 else []
+			# Drawing for another back makes him the runner, if the first one has no path.
+			if play.run and not is_jet(play) and at.y < Team.BACKFIELD and play.routes[play.handoff].is_empty() and not play.routes[held].is_empty():
+				play.handoff = held
 	held = -2
 	stroke = []
 	_check_run()
@@ -365,6 +397,8 @@ func _draw() -> void:
 	elif p.run:
 		draw_dashed_line(qb, _to_view(p.spots[p.handoff]), Color.WHITE, 3, 8)
 	var near := _who(mouse) if held == -2 else held
+	if p.run and p.routes[p.handoff].is_empty() and held == -2:
+		near = p.handoff if near == -2 else near
 	for id in Team.SPOTS:
 		_o(_to_view(Team.SPOTS[id]), Color.TRANSPARENT, id == "QB" and near == -1 and p.run and not moving)
 	for i in Team.CATCHERS.size():

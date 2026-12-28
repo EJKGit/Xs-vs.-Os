@@ -30,7 +30,7 @@ Run: the path you draw is the lane, and the line blocks for it. RPO: needs a run
 Jet: a receiver runs across before the snap and takes the ball at full speed.
 Gap: the line opens a hole at your lane. Good inside. Zone: the whole line pushes to one side. Good outside.
 Pull: a guard runs out in front of the back and hits the first man there. Good around the edge.
-Drag from the quarterback to change who gets the ball. Move: drag a player to a new spot.
+Drag from the quarterback to change who gets the ball. Move: drag a player to a new spot. Auto: draws one for you.
 
 PLAYING
 Pick a play: number key or click. Space: snap. Click any spot to throw there, so lead your receiver.
