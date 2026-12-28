@@ -69,8 +69,8 @@ const DROPS := [1.7, 0.25]          ## catching: how often he drops a hard one
 const WON := [1.3, 0.6]             ## catching: how often a defender on him breaks it up
 const REACH := [-0.2, 0.5]          ## catching: extra yards of reach
 
-const REACH_FG := [50.0, 73.0]      ## leg: how far a kick flies. The longest field goal is about 4 yards less
-const LEG := [0.82, 1.12]           ## leg: how far punts and kickoffs go, and how long they hang
+const REACH_FG := [48.0, 78.0]      ## leg: how far a kick flies. The longest field goal is about 4 yards less
+const LEG := {"punt": [0.8, 1.37], "kickoff": [0.8, 1.2]}   ## leg: how far they go, and how long they hang
 const MISS := [135.0, 64.0]         ## kicker accuracy: how wide a mistimed kick goes
 
 # Defense
@@ -176,8 +176,8 @@ func catch_bonus() -> float:
 func kick_reach() -> float:
 	return _scale(REACH_FG, skills.K.leg)
 
-func kick_leg() -> float:
-	return _scale(LEG, skills.K.leg)
+func kick_leg(what: String) -> float:
+	return _scale(LEG[what], skills.K.leg) if LEG.has(what) else 1.0
 
 func kick_miss() -> float:
 	return _scale(MISS, skills.K.aim)

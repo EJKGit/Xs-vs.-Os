@@ -283,7 +283,7 @@ static func _map(f: Field) -> void:
 		f.draw_circle(_spot(f, f.ball), 4, Color("#e08a4a"))
 
 const PLAN := Rect2(488, 26, 304, 440)
-const DEEP := 80.0              ## yards of field shown ahead of the ball
+const DEEP := 86.0              ## yards of field shown ahead of the ball
 const BEHIND := 6.0
 
 ## A point in the window, from above. across and away are yards from the ball.

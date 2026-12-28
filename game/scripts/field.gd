@@ -61,7 +61,9 @@ const DROP := 0.9               ## a kick that barely gets there is coming down:
 const SPREAD := 20.0            ## how far to each side a punt or kickoff target floats, in yards
 const CLEAN := 0.02             ## power this close to the target gets extra hang time
 const FLOAT := {"wide": [8.5, 6.3], "tall": [1.0, 0.72], "speed": [1.0, 0.8], "pull": [5.8, 9.4]}   ## how the target floats, by kicker accuracy 0 and 5
-const WIND_PUSH := 0.30         ## yards a 1 mph crosswind moves a 45-yard kick
+const GOAL_DRIFT := 1.25         ## the target moves this much faster on field goals
+const WIND_CARRY := 0.009      ## share of distance each mph behind or against you adds or takes
+const WIND_PUSH := 0.45         ## yards a 1 mph crosswind moves a 45-yard kick
 const SPECIAL_HOLD := 0.6       ## how long blocks last on returns. Lower = longer
 
 # --- RPO ---
@@ -1774,7 +1776,7 @@ static func football(on: CanvasItem, at: Vector2, grow: float, turn := 0.0) -> v
 func setup_kick(what: String, line: float, yours: bool, returners: Team = null, plan := {}, kicker: Team = null) -> void:
 	_reset()
 	kick_reach = kicker.kick_reach() if kicker else 60.0
-	kick_leg = kicker.kick_leg() if kicker else 1.0
+	kick_leg = kicker.kick_leg(what) if kicker else 1.0
 	kick_miss = kicker.kick_miss() if kicker else 65.0
 	kick_skill = kicker.points("K", "aim") / 5.0 if kicker else 0.4
 	loft = plan.get("loft", 6.0)
@@ -1914,8 +1916,9 @@ func _float_target(dt: float) -> void:
 			if float_goal.distance_to(float_lead) > 0.8:
 				break
 		float_goal = float_goal.clampf(-1, 1)
-	float_lead = float_lead.lerp(float_goal, 1 - exp(-float_pull * 0.8 * dt))
-	float_vel += ((float_lead - float_at) * float_pull * float_pull - float_vel * 1.8 * float_pull) * dt
+	var pull := float_pull * (GOAL_DRIFT if kick == "goal" else 1.0)
+	float_lead = float_lead.lerp(float_goal, 1 - exp(-pull * 0.8 * dt))
+	float_vel += ((float_lead - float_at) * pull * pull - float_vel * 1.8 * pull) * dt
 	float_at = (float_at + float_vel * dt).clampf(-1, 1)
 	var side := float_at.x
 	var rise := float_at.y
@@ -1934,7 +1937,7 @@ func _float_target(dt: float) -> void:
 
 ## The power that sends a punt or kickoff exactly as far as the target.
 func power_for(far: float) -> float:
-	var full := far / kick_leg / (1 + wind.y * 0.006)
+	var full := far / kick_leg / (1 + wind.y * WIND_CARRY)
 	return clampf((full - 26) / 34 if kick == "punt" else (full - 11) / 66, 0, 1)
 
 ## Power is set, so away it goes. Too hard and it hooks one way or the other.
@@ -1978,7 +1981,7 @@ func kick_bend() -> float:
 	return aim * deg_to_rad(AIM[kick])
 
 func kick_yards(p: float) -> float:
-	var help := 1 + wind.y * 0.006   # a wind behind you carries it
+	var help := 1 + wind.y * WIND_CARRY   # a wind behind you carries it
 	match kick:
 		"goal":
 			return kick_reach * p * help

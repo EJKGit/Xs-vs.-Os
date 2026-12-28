@@ -856,9 +856,9 @@ func start_kick(what: String, yours: bool) -> void:
 	if not yours and not online():
 		if kind == "goal":
 			var yards := 110 - (line - 7)
-			plan = Field.computer_plan("goal", randf() < (0.95 if what == "extra" else Game.odds_for(roundi(yards), rival)), yards)
+			plan = Field.computer_plan("goal", randf() < (0.93 if what == "extra" else Game.odds_for(roundi(yards), rival)), yards)
 		else:
-			plan = Field.computer_plan(kind, true, (104 - line) / rival.kick_leg() + 9, game != null and game.computer_onside())
+			plan = Field.computer_plan(kind, true, (104 - line) / rival.kick_leg("punt") + 9, game != null and game.computer_onside())
 	field.setup_kick(kind, line, yours, null if kind == "goal" else (rival if yours else team), plan, team if yours else rival)
 	if yours or online():   # the computer already allowed for it
 		field.wind = _wind()
@@ -898,6 +898,8 @@ func _on_kick_over(kind: String, spot: float, text: String) -> void:
 	var what := kicking
 	var words := ""
 	if game == null:
+		if what == "punt":
+			text = "%d-yard punt\n%s" % [roundi(field.kick_far), text]
 		_test_over(text)
 		result_timer += 0.6
 		return
