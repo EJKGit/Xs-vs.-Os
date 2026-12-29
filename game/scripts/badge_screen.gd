@@ -5,9 +5,9 @@ extends Control
 signal done
 
 const GOLD := Color("#ffd166")
-const FIELD := Rect2(96, 150, 520, 430)
-const PICKS := Vector2(676, 206)
-const STEP := 57.5
+const FIELD := Rect2(60, 130, 420, 430)
+const PICKS := Vector2(520, 200)
+const STEP := 54.0
 
 var badge := {}
 var entry: LineEdit
@@ -18,13 +18,13 @@ func _init() -> void:
 	badge = Badge.mine.duplicate() if Badge.mine else {"name": "", "logo": "star", "color": Badge.COLORS[5]}
 
 func _ready() -> void:
-	UI.label(self, "My Team", 38, Rect2(96, 62, 500, 54), HORIZONTAL_ALIGNMENT_LEFT)
+	UI.label(self, "My Team", 38, Rect2(60, 50, 500, 54), HORIZONTAL_ALIGNMENT_LEFT)
 	entry = LineEdit.new()
 	entry.text = badge.name
 	entry.placeholder_text = "Team name"
 	entry.max_length = Badge.LONGEST
-	entry.position = Vector2(676, 126)
-	entry.size = Vector2(516, 60)
+	entry.position = Vector2(520, 126)
+	entry.size = Vector2(700, 60)
 	entry.context_menu_enabled = false
 	entry.add_theme_font_size_override("font_size", 28)
 	entry.text_changed.connect(func(t: String):
@@ -35,7 +35,7 @@ func _ready() -> void:
 	go = UI.button("Done", func():
 		Badge.keep(badge)
 		done.emit(), 22)
-	go.position = Vector2(932, 640)
+	go.position = Vector2(960, 646)
 	go.size = Vector2(260, 56)
 	add_child(go)
 	_changed()
@@ -47,17 +47,17 @@ func _changed() -> void:
 	queue_redraw()
 
 func _logo_at(i: int) -> Vector2:
-	return PICKS + Vector2(28 + (i % 9) * STEP, 28 + (i / 9) * STEP)
+	return PICKS + Vector2(26 + (i % 13) * STEP, 26 + (i / 13) * 48)
 
 func _color_at(i: int) -> Vector2:
-	return PICKS + Vector2(20 + i * 52.8, 6 * STEP + 32)
+	return PICKS + Vector2(26 + i * 72, 8 * 48 + 32)
 
 func _gui_input(e: InputEvent) -> void:
 	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
 		return
 	entry.release_focus()
 	for i in Badge.LOGOS.size():
-		if e.position.distance_to(_logo_at(i)) < 28:
+		if e.position.distance_to(_logo_at(i)) < 26:
 			badge.logo = Badge.LOGOS[i]
 	for i in Badge.COLORS.size():
 		if e.position.distance_to(_color_at(i)) < 25:
@@ -79,10 +79,10 @@ func _draw() -> void:
 	draw_rect(r, Color(1, 1, 1, 0.5), false, 3)
 	for i in Badge.LOGOS.size():
 		var on: bool = Badge.LOGOS[i] == badge.logo
-		draw_circle(_logo_at(i), 25, badge.color if on else Color("#22352d"))
+		draw_circle(_logo_at(i), 22.5, badge.color if on else Color("#22352d"))
 		if on:
-			draw_arc(_logo_at(i), 26, 0, TAU, 40, GOLD, 3.5, true)
-		Badge.logo(self, Badge.LOGOS[i], _logo_at(i), 17.5, Color.WHITE if on else Color(0.78, 0.84, 0.8), badge.color if on else Color("#22352d"))
+			draw_arc(_logo_at(i), 23.5, 0, TAU, 40, GOLD, 3.5, true)
+		Badge.logo(self, Badge.LOGOS[i], _logo_at(i), 15.5, Color.WHITE if on else Color(0.78, 0.84, 0.8), badge.color if on else Color("#22352d"))
 	for i in Badge.COLORS.size():
 		draw_circle(_color_at(i), 19, Badge.COLORS[i])
 		if badge.color == Badge.COLORS[i]:

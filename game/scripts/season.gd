@@ -23,7 +23,7 @@ const RIVALS := [
 	{"name": "Miners", "logo": "picks", "spare": "hammer", "stars": 4, "about": "Hard to run against", "color": Color("#6b6f78"), "style": {"run_more": 0.12, "run": 2.4}},
 	{"name": "Herons", "logo": "heron", "spare": "eagle", "stars": 1, "about": "Young team, still learning", "color": Color("#4a7fa5"), "style": {}},
 	{"name": "Owls", "logo": "owl", "spare": "pine", "stars": 2, "about": "Keeps everything in front", "color": Color("#7d6b4a"), "style": {"cover 4": 2.6, "zone": 1.5}},
-	{"name": "Sharks", "logo": "fin", "spare": "fish", "stars": 3, "about": "Loves to throw deep", "color": Color("#2f6f8f"), "style": {"run_more": -0.08, "deep": 2.4, "cover 2": 1.8}},
+	{"name": "Sharks", "logo": "shark", "spare": "fin", "stars": 3, "about": "Loves to throw deep", "color": Color("#2f6f8f"), "style": {"run_more": -0.08, "deep": 2.4, "cover 2": 1.8}},
 	{"name": "Yetis", "logo": "bigfoot", "spare": "snowflake", "stars": 5, "about": "Good at everything", "color": Color("#7a5fa8"), "style": {}},
 	{"name": "Vipers", "logo": "viper", "spare": "skull", "stars": 2, "about": "Blitzes often", "color": Color("#4f8a4a"), "style": {"blitz": 2.6, "double blitz": 3.0}},
 	{"name": "Comets", "logo": "comet", "spare": "rocket", "stars": 3, "about": "Passes on almost every down", "color": Color("#3b55a0"), "style": {"run_more": -0.25}},
@@ -32,7 +32,7 @@ const RIVALS := [
 	{"name": "Geckos", "logo": "gecko", "spare": "frog", "stars": 1, "about": "Takes big chances", "color": Color("#3f9a7c"), "style": {"deep": 2.6, "blitz": 1.8}},
 	{"name": "Moose", "logo": "moose", "spare": "axe", "stars": 2, "about": "Slow and steady runs", "color": Color("#6e4a35"), "style": {"run_more": 0.18, "zone": 1.6}},
 	{"name": "Knights", "logo": "helmet", "spare": "swords", "stars": 4, "about": "Gives up nothing deep", "color": Color("#8a8f3c"), "style": {"run_more": 0.08, "cover 2": 2.0, "cover 4": 2.4}},
-	{"name": "Dragons", "logo": "flame", "spare": "bat", "stars": 5, "about": "No weak spots", "color": Color("#a8402f"), "style": {"blitz": 1.4}},
+	{"name": "Dragons", "logo": "dragon", "spare": "flame", "stars": 5, "about": "No weak spots", "color": Color("#a8402f"), "style": {"blitz": 1.4}},
 ]
 
 var length := 180.0         ## seconds in a quarter

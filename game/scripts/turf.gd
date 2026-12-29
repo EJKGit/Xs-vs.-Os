@@ -29,12 +29,15 @@ static func lettering(on: CanvasItem, words: String, middle: Vector2, wide: floa
 		on.draw_string(font, Vector2(x, middle.y + px * 0.36), words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(1, 1, 1, 0.5))
 		x += font.get_string_size(words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + gap
 
-## The logo at midfield, faded into the grass so the players stand out on it.
-static func emblem(on: CanvasItem, b: Dictionary, at: Vector2, r: float) -> void:
+## The logo at midfield, faded into the grass so the players stand out on it. It faces the crowd along
+## the sideline, so it lies on its side from up here.
+static func emblem(on: CanvasItem, b: Dictionary, at: Vector2, r: float, turned := false) -> void:
 	var base: Color = GRASS[0].lerp(b.color, 0.75)
 	on.draw_circle(at, r, base)
 	on.draw_arc(at, r, 0, TAU, 64, base.lerp(Color.WHITE, 0.4), r * 0.055, true)
-	Badge.logo(on, b.logo, at, r * 0.7, base.lerp(Color.WHITE, 0.42), base)
+	on.draw_set_transform(at, -PI / 2 if turned else PI / 2)
+	Badge.logo(on, b.logo, Vector2.ZERO, r * 0.7, base.lerp(Color.WHITE, 0.42), base)
+	on.draw_set_transform(Vector2.ZERO)
 
 static var grain: ImageTexture
 static var shade: GradientTexture2D
@@ -138,7 +141,7 @@ static func _midfield(f: Field) -> void:
 		return
 	var s := f.to_screen(Vector2(Field.MID, 50))
 	if home:
-		emblem(f, home, s, 92)
+		emblem(f, home, s, 92, f.flip)
 		return
 	f.draw_circle(s, 74, Color(1, 1, 1, 0.045))
 	f.draw_arc(s, 74, 0, TAU, 64, Color(1, 1, 1, 0.16), 4, true)

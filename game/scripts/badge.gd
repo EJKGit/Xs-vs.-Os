@@ -8,8 +8,14 @@ const COLORS := [Color("#a03b3b"), Color("#b5652b"), Color("#a8862c"), Color("#3
 const LOGOS := ["star", "bolt", "crown", "shield", "anchor", "peaks", "bull", "fox", "picks", "heron", "owl", "fin", "bigfoot",
 	"viper", "comet", "scorpion", "wolf", "gecko", "moose", "helmet", "flame",
 	"paw", "skull", "rocket", "diamond", "heart", "moon", "sun", "wave", "pine", "clover", "cactus", "snowflake", "tornado", "swords", "axe", "hammer", "gear",
-	"horseshoe", "trophy", "football", "bat", "bear", "tiger", "rabbit", "eagle", "fish", "spider", "bee", "frog", "turtle", "pig", "ghost", "robot"]
+	"horseshoe", "trophy", "football", "bat", "bear", "tiger", "rabbit", "eagle", "fish", "spider", "bee", "frog", "turtle", "pig", "ghost", "robot",
+	"lion", "panther", "horse", "ram", "falcon", "raven", "gator", "cobra", "rhino", "elephant", "boar", "bison", "stag", "bulldog", "shark",
+	"orca", "octopus", "crab", "hornet", "dragon", "phoenix", "duck", "penguin", "claws", "wings", "viking", "spartan", "pirate", "ninja", "samurai", "cowboy",
+	"trident", "arrows", "cannon", "castle", "ship", "jet", "train", "target", "volcano", "storm", "planet", "hurricane", "sword", "torch", "compass"]
+const LEANING := ["bolt", "heron", "fin", "comet", "wave", "axe", "hammer", "football", "eagle", "fish", "horse", "falcon", "raven", "gator", "rhino", "shark", "orca",
+	"dragon", "duck", "claws", "spartan", "cannon", "ship"]   ## lit from above, not from the side
 
+static var ready := {}       ## logos already worked out
 static var mine := {}        ## yours. Empty until you make one.
 
 static func start() -> void:
@@ -34,13 +40,38 @@ static func my_name() -> String:
 
 ## The logo on a disc in the team's color.
 static func disc(on: CanvasItem, b: Dictionary, at: Vector2, r: float) -> void:
-	on.draw_circle(at, r, b.color)
-	on.draw_arc(at, r, 0, TAU, 40, Color(1, 1, 1, 0.85), maxf(1.5, r * 0.07), true)
-	logo(on, b.logo, at, r * 0.72, Color.WHITE, b.color)
+	var c: Color = b.color
+	on.draw_circle(at, r, Color.WHITE, true, -1.0, true)
+	on.draw_circle(at, r * 0.93, c.darkened(0.45), true, -1.0, true)
+	on.draw_circle(at, r * 0.86, c, true, -1.0, true)
+	logo(on, b.logo, at, r * 0.67, Color.WHITE, c)
 
 ## Draws a logo about 2r wide. c is its color and hole is what shows through it.
 static func logo(on: CanvasItem, which: String, at: Vector2, r: float, c: Color, hole: Color) -> void:
-	var pen := Pen.new(on, at, r, c, hole)
+	if not ready.has(which):   # worked out once, then only moved and sized
+		var edge := Pen.new(true, Vector2.ZERO)
+		_paint(edge, which)
+		var body := Pen.new(false, Vector2(1, 1.3) if which in LEANING else Vector2.RIGHT)
+		_paint(body, which)
+		ready[which] = edge.steps + body.in_order()
+	var tints := [c, hole, c.lerp(hole, 0.26), hole.darkened(0.5)]
+	var place := Transform2D(0, Vector2(r, r), 0, at)
+	for s in ready[which]:
+		if s.tint >= Pen.SHADE and r <= 9:   # too small for the edge and the shading
+			continue
+		var tint: Color = tints[s.tint]
+		var pts: PackedVector2Array = place * (s.pts as PackedVector2Array)
+		if s.has("cut_up"):
+			RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), s.cut_up, pts, PackedColorArray([tint]))
+			if s.tint != Pen.SHADE:
+				pts.append(pts[0])
+				on.draw_polyline(pts, tint, maxf(1.0, s.wide * r), true)
+		elif pts.size() == 1:
+			on.draw_circle(pts[0], s.wide * r, tint, true, -1.0, true)
+		else:
+			on.draw_polyline(pts, tint, s.wide * r, true)
+
+static func _paint(pen: Pen, which: String) -> void:
 	match which:
 		"star":
 			var pts := []
@@ -360,29 +391,422 @@ static func logo(on: CanvasItem, which: String, at: Vector2, r: float, c: Color,
 			pen.pair([Vector2(0.7, -0.12), Vector2(0.88, -0.12), Vector2(0.88, 0.34), Vector2(0.7, 0.34)])
 			pen.dots(Vector2(0.27, -0.06), 0.16, true)
 			pen.line([Vector2(-0.3, 0.4), Vector2(0.3, 0.4)], 0.12, true)
+		"lion":
+			for k in 14:
+				pen.shape([Vector2(-0.24, -0.6), Vector2(0, -0.97), Vector2(0.24, -0.6)].map(func(p): return p.rotated(k * TAU / 14)))
+			pen.dot(Vector2.ZERO, 0.72)
+			pen.dot(Vector2(0, 0.04), 0.6, true)
+			pen.dots(Vector2(0.4, -0.42), 0.17)
+			pen.both([Vector2(0, -0.46), Vector2(0.3, -0.42), Vector2(0.48, -0.12), Vector2(0.4, 0.22), Vector2(0.26, 0.54), Vector2(0, 0.66)])
+			pen.pair([Vector2(0.1, -0.06), Vector2(0.34, -0.18), Vector2(0.28, 0.02)], true)
+			pen.both([Vector2(0, 0.16), Vector2(0.16, 0.16), Vector2(0, 0.36)], true)
+			pen.line([Vector2(0, 0.32), Vector2(0, 0.46)], 0.06, true)
+			pen.line([Vector2(0, 0.46), Vector2(0.16, 0.52)], 0.05, true); pen.line([Vector2(0, 0.46), Vector2(-0.16, 0.52)], 0.05, true)
+		"panther":
+			pen.dots(Vector2(0.5, -0.5), 0.24)
+			pen.both([Vector2(0, -0.6), Vector2(0.36, -0.58), Vector2(0.66, -0.3), Vector2(0.74, 0.1), Vector2(0.52, 0.5), Vector2(0.3, 0.82), Vector2(0, 0.88)])
+			pen.dots(Vector2(0.5, -0.52), 0.1, true)
+			pen.pair([Vector2(0.12, -0.02), Vector2(0.48, -0.22), Vector2(0.42, 0.04)], true)
+			pen.both([Vector2(0, 0.26), Vector2(0.2, 0.26), Vector2(0.12, 0.4), Vector2(0, 0.44)], true)
+			pen.both([Vector2(0, 0.54), Vector2(0.24, 0.5), Vector2(0.2, 0.74), Vector2(0.12, 0.6), Vector2(0, 0.66)], true)
+			pen.pair([Vector2(0.16, -0.44), Vector2(0.3, -0.4), Vector2(0.14, -0.26)], true)
+		"horse":
+			pen.shape([Vector2(-0.72, 0.9), Vector2(-0.7, 0.3), Vector2(-0.56, -0.2), Vector2(-0.28, -0.56), Vector2(-0.04, -0.7), Vector2(0, -0.96), Vector2(0.18, -0.72), Vector2(0.4, -0.52), Vector2(0.62, -0.1), Vector2(0.86, 0.22), Vector2(0.82, 0.44), Vector2(0.62, 0.54), Vector2(0.42, 0.42), Vector2(0.16, 0.3), Vector2(0.08, 0.5), Vector2(0.22, 0.9)])
+			pen.shape([Vector2(-0.94, 0.7), Vector2(-0.92, 0.2), Vector2(-0.8, 0.16), Vector2(-0.84, -0.1), Vector2(-0.7, -0.16), Vector2(-0.68, -0.42), Vector2(-0.5, -0.46), Vector2(-0.42, -0.72), Vector2(-0.12, -0.8), Vector2(-0.3, -0.62), Vector2(-0.52, -0.3), Vector2(-0.68, 0.1), Vector2(-0.76, 0.7)])
+			pen.shape([Vector2(0.2, -0.36), Vector2(0.42, -0.24), Vector2(0.28, -0.16)], true)
+			pen.dot(Vector2(0.7, 0.26), 0.06, true)
+			pen.line([Vector2(0.76, 0.42), Vector2(0.54, 0.36)], 0.05, true)
+			pen.line([Vector2(0, 0.26), Vector2(-0.12, 0.02), Vector2(-0.02, -0.24)], 0.05, true)
+		"ram":
+			for s in [-1.0, 1.0]:
+				var pts := []
+				for k in 15:
+					var a := -2.2 + k * 0.42
+					var far := 0.42 - k * 0.022
+					pts.append(Vector2((0.54 + cos(a) * far) * s, -0.12 + sin(a) * far))
+				pen.line(pts, 0.2)
+			pen.both([Vector2(0, -0.56), Vector2(0.24, -0.5), Vector2(0.32, -0.1), Vector2(0.24, 0.4), Vector2(0.14, 0.8), Vector2(0, 0.86)])
+			pen.pair([Vector2(0.1, -0.04), Vector2(0.26, -0.12), Vector2(0.22, 0.04)], true)
+			pen.pair([Vector2(0.04, 0.6), Vector2(0.14, 0.54), Vector2(0.1, 0.66)], true)
+			pen.both([Vector2(0, -0.5), Vector2(0.05, -0.44), Vector2(0, -0.2)], true)
+		"falcon":
+			pen.shape([Vector2(-0.95, 0.5), Vector2(-0.6, -0.1), Vector2(-0.3, -0.52), Vector2(0.1, -0.7), Vector2(0.46, -0.62), Vector2(0.72, -0.36), Vector2(0.92, 0), Vector2(0.86, 0.34), Vector2(0.66, 0.12), Vector2(0.44, 0.12), Vector2(0.3, 0.3), Vector2(0.36, 0.62), Vector2(0.06, 0.46), Vector2(0, 0.8), Vector2(-0.24, 0.52), Vector2(-0.4, 0.84), Vector2(-0.52, 0.5)])
+			pen.shape([Vector2(0.3, -0.38), Vector2(0.56, -0.28), Vector2(0.42, -0.18), Vector2(0.26, -0.22)], true)
+			pen.line([Vector2(0.5, 0.02), Vector2(0.76, 0.02)], 0.06, true)
+			pen.shape([Vector2(0.2, -0.06), Vector2(0.34, 0.06), Vector2(0.2, 0.3), Vector2(0.12, 0.1)], true)
+			pen.line([Vector2(-0.6, 0.26), Vector2(-0.2, -0.2)], 0.06, true)
+			pen.line([Vector2(-0.36, 0.4), Vector2(-0.04, -0)], 0.06, true)
+		"raven":
+			pen.shape([Vector2(-0.92, 0.72), Vector2(-0.62, 0.2), Vector2(-0.42, -0.14), Vector2(-0.12, -0.5), Vector2(0.2, -0.62), Vector2(0.46, -0.52), Vector2(0.95, -0.3), Vector2(0.5, -0.24), Vector2(0.42, 0.02), Vector2(0.24, 0.4), Vector2(-0.12, 0.62), Vector2(-0.4, 0.64), Vector2(-0.6, 0.78)])
+			pen.dot(Vector2(0.3, -0.4), 0.065, true)
+			pen.shape([Vector2(-0.5, 0.34), Vector2(-0.16, -0.12), Vector2(0.1, -0.1), Vector2(0.06, 0.18), Vector2(-0.16, 0.42)], true)
+			pen.shape([Vector2(-0.4, 0.3), Vector2(-0.12, -0.03), Vector2(0.02, -0.02), Vector2(-0.02, 0.15), Vector2(-0.16, 0.3)])
+			pen.line([Vector2(-0.08, 0.6), Vector2(-0.04, 0.92)], 0.07)
+			pen.line([Vector2(0.12, 0.5), Vector2(0.18, 0.92)], 0.07)
+			pen.line([Vector2(-0.16, 0.94), Vector2(0.04, 0.94)], 0.06)
+			pen.line([Vector2(0.08, 0.94), Vector2(0.3, 0.94)], 0.06)
+		"gator":
+			pen.shape([Vector2(-0.95, -0.1), Vector2(-0.7, -0.36), Vector2(-0.46, -0.4), Vector2(-0.36, -0.62), Vector2(-0.12, -0.6), Vector2(-0.02, -0.36), Vector2(0.5, -0.26), Vector2(0.7, -0.36), Vector2(0.92, -0.22), Vector2(0.92, -0.02), Vector2(0.62, 0.04), Vector2(-0.2, 0.04), Vector2(-0.2, 0.14), Vector2(0.86, 0.3), Vector2(0.8, 0.5), Vector2(0.2, 0.56), Vector2(-0.5, 0.52), Vector2(-0.88, 0.34)])
+			for i in 6:
+				pen.shape([Vector2(-0.1 + i * 0.16, 0), Vector2(0.02 + i * 0.16, 0), Vector2(-0.04 + i * 0.16, 0.16)])
+			for i in 5:
+				pen.shape([Vector2(0.0 + i * 0.16, 0.26), Vector2(0.12 + i * 0.16, 0.28), Vector2(0.06 + i * 0.16, 0.13)])
+			pen.dot(Vector2(-0.22, -0.42), 0.08, true)
+			pen.dot(Vector2(0.78, -0.22), 0.045, true)
+		"cobra":
+			pen.both([Vector2(0, -0.95), Vector2(0.2, -0.86), Vector2(0.3, -0.62), Vector2(0.62, -0.4), Vector2(0.72, 0), Vector2(0.5, 0.34), Vector2(0.24, 0.5), Vector2(0.22, 0.7), Vector2(0, 0.7)])
+			pen.line([Vector2(-0.5, 0.84), Vector2(0.5, 0.84)], 0.24)
+			pen.pair([Vector2(0.4, -0.26), Vector2(0.54, 0), Vector2(0.38, 0.22), Vector2(0.28, 0)], true)
+			pen.dots(Vector2(0.12, -0.68), 0.05, true)
+			pen.line([Vector2(-0.14, -0.2), Vector2(0.14, -0.2)], 0.06, true)
+			pen.line([Vector2(-0.16, 0.02), Vector2(0.16, 0.02)], 0.06, true)
+			pen.line([Vector2(-0.14, 0.24), Vector2(0.14, 0.24)], 0.06, true)
+			pen.line([Vector2(-0.12, 0.46), Vector2(0.12, 0.46)], 0.06, true)
+		"rhino":
+			pen.shape([Vector2(-0.95, -0.3), Vector2(-0.72, -0.52), Vector2(-0.62, -0.86), Vector2(-0.44, -0.58), Vector2(-0.1, -0.44), Vector2(0.14, -0.3), Vector2(0.26, -0.56), Vector2(0.36, -0.2), Vector2(0.52, -0.14), Vector2(0.72, -0.8), Vector2(0.92, -0.1), Vector2(0.86, 0.32), Vector2(0.62, 0.48), Vector2(0.3, 0.38), Vector2(0.02, 0.42), Vector2(-0.2, 0.66), Vector2(-0.7, 0.8), Vector2(-0.95, 0.6)])
+			pen.shape([Vector2(0, -0.12), Vector2(0.18, -0.06), Vector2(0.04, 0.02)], true)
+			pen.dot(Vector2(0.74, 0.16), 0.055, true)
+			pen.line([Vector2(0.8, 0.34), Vector2(0.54, 0.3)], 0.05, true)
+			pen.line([Vector2(-0.4, -0.3), Vector2(-0.3, 0.1), Vector2(-0.46, 0.44)], 0.06, true)
+		"elephant":
+			pen.pair([Vector2(0.28, -0.5), Vector2(0.62, -0.7), Vector2(0.95, -0.42), Vector2(0.94, 0.06), Vector2(0.7, 0.36), Vector2(0.42, 0.2)])
+			pen.both([Vector2(0, -0.72), Vector2(0.24, -0.68), Vector2(0.36, -0.4), Vector2(0.34, 0), Vector2(0.2, 0.24), Vector2(0.15, 0.6), Vector2(0.18, 0.92), Vector2(0, 0.95)])
+			pen.pair([Vector2(0.24, 0.3), Vector2(0.36, 0.26), Vector2(0.5, 0.66), Vector2(0.42, 0.78), Vector2(0.3, 0.6)])
+			pen.dots(Vector2(0.2, -0.18), 0.055, true)
+			pen.line([Vector2(-0.12, 0.3), Vector2(0.12, 0.3)], 0.05, true)
+			pen.line([Vector2(-0.1, 0.48), Vector2(0.1, 0.48)], 0.05, true)
+			pen.line([Vector2(-0.1, 0.66), Vector2(0.1, 0.66)], 0.05, true)
+			pen.line([Vector2(0.32, -0.42), Vector2(0.42, -0.1), Vector2(0.36, 0.12)], 0.05, true); pen.line([Vector2(-0.32, -0.42), Vector2(-0.42, -0.1), Vector2(-0.36, 0.12)], 0.05, true)
+		"boar":
+			pen.pair([Vector2(0.3, -0.42), Vector2(0.5, -0.84), Vector2(0.7, -0.3)])
+			pen.both([Vector2(0, -0.96), Vector2(0.08, -0.66), Vector2(0.2, -0.86), Vector2(0.24, -0.56), Vector2(0.44, -0.5), Vector2(0.62, -0.08), Vector2(0.46, 0.3), Vector2(0.32, 0.66), Vector2(0, 0.76)])
+			pen.pair([Vector2(0.12, -0.06), Vector2(0.4, -0.22), Vector2(0.32, 0.02)], true)
+			pen.dot(Vector2(0, 0.44), 0.23, true)
+			pen.dots(Vector2(0.09, 0.44), 0.07)
+			pen.pair([Vector2(0.32, 0.6), Vector2(0.46, 0.5), Vector2(0.64, 0.02), Vector2(0.62, 0.44), Vector2(0.44, 0.72)])
+		"bison":
+			pen.pair([Vector2(0.36, -0.3), Vector2(0.62, -0.26), Vector2(0.72, -0.5), Vector2(0.66, -0.8), Vector2(0.92, -0.46), Vector2(0.84, -0.1), Vector2(0.54, 0.02)])
+			pen.both([Vector2(0, -0.7), Vector2(0.24, -0.76), Vector2(0.46, -0.54), Vector2(0.54, -0.2), Vector2(0.44, 0.14), Vector2(0.36, 0.5), Vector2(0.2, 0.64), Vector2(0.12, 0.95), Vector2(0, 0.98)])
+			pen.pair([Vector2(0.14, -0.02), Vector2(0.32, -0.12), Vector2(0.28, 0.06)], true)
+			pen.dots(Vector2(0.09, 0.4), 0.05, true)
+			pen.line([Vector2(0.06, -0.62), Vector2(0.12, -0.4)], 0.05, true); pen.line([Vector2(-0.06, -0.62), Vector2(-0.12, -0.4)], 0.05, true)
+			pen.line([Vector2(0.26, -0.62), Vector2(0.3, -0.38)], 0.05, true); pen.line([Vector2(-0.26, -0.62), Vector2(-0.3, -0.38)], 0.05, true)
+		"stag":
+			pen.line([Vector2(0.14, -0.2), Vector2(0.36, -0.46), Vector2(0.44, -0.92)], 0.09); pen.line([Vector2(-0.14, -0.2), Vector2(-0.36, -0.46), Vector2(-0.44, -0.92)], 0.09)
+			pen.line([Vector2(0.34, -0.44), Vector2(0.7, -0.52), Vector2(0.86, -0.86)], 0.08); pen.line([Vector2(-0.34, -0.44), Vector2(-0.7, -0.52), Vector2(-0.86, -0.86)], 0.08)
+			pen.line([Vector2(0.24, -0.32), Vector2(0.16, -0.6), Vector2(0.2, -0.86)], 0.08); pen.line([Vector2(-0.24, -0.32), Vector2(-0.16, -0.6), Vector2(-0.2, -0.86)], 0.08)
+			pen.line([Vector2(0.58, -0.5), Vector2(0.6, -0.8)], 0.07); pen.line([Vector2(-0.58, -0.5), Vector2(-0.6, -0.8)], 0.07)
+			pen.pair([Vector2(0.2, -0.1), Vector2(0.6, -0.16), Vector2(0.44, 0.08), Vector2(0.22, 0.1)])
+			pen.both([Vector2(0, -0.24), Vector2(0.22, -0.2), Vector2(0.24, 0.2), Vector2(0.14, 0.62), Vector2(0.12, 0.86), Vector2(0, 0.92)])
+			pen.pair([Vector2(0.08, 0.08), Vector2(0.19, 0), Vector2(0.17, 0.14)], true)
+			pen.both([Vector2(0, 0.7), Vector2(0.1, 0.7), Vector2(0, 0.82)], true)
+		"bulldog":
+			pen.pair([Vector2(0.32, -0.52), Vector2(0.7, -0.7), Vector2(0.82, -0.28), Vector2(0.58, -0.14)])
+			pen.both([Vector2(0, -0.62), Vector2(0.36, -0.6), Vector2(0.6, -0.3), Vector2(0.66, 0.06), Vector2(0.82, 0.34), Vector2(0.72, 0.7), Vector2(0.4, 0.86), Vector2(0, 0.84)])
+			pen.pair([Vector2(0.14, -0.14), Vector2(0.4, -0.24), Vector2(0.36, -0.02)], true)
+			pen.both([Vector2(0, 0.04), Vector2(0.18, 0.06), Vector2(0.12, 0.22), Vector2(0, 0.26)], true)
+			pen.line([Vector2(0, 0.26), Vector2(0.2, 0.44), Vector2(0.48, 0.42), Vector2(0.56, 0.6)], 0.07, true); pen.line([Vector2(0, 0.26), Vector2(-0.2, 0.44), Vector2(-0.48, 0.42), Vector2(-0.56, 0.6)], 0.07, true)
+			pen.pair([Vector2(0.22, 0.52), Vector2(0.36, 0.52), Vector2(0.29, 0.3)])
+			pen.both([Vector2(0, -0.6), Vector2(0.05, -0.56), Vector2(0, -0.24)], true)
+		"shark":
+			pen.shape([Vector2(-0.95, 0.02), Vector2(-0.6, -0.3), Vector2(-0.2, -0.42), Vector2(0, -0.92), Vector2(0.24, -0.44), Vector2(0.6, -0.3), Vector2(0.95, 0.04), Vector2(0.7, 0.16), Vector2(0.36, 0.16), Vector2(0.52, 0.4), Vector2(0.3, 0.56), Vector2(-0.1, 0.56), Vector2(-0.16, 0.86), Vector2(-0.4, 0.5), Vector2(-0.8, 0.36)])
+			pen.dot(Vector2(0.5, -0.1), 0.06, true)
+			pen.line([Vector2(0.06, -0.18), Vector2(0, 0.1)], 0.05, true)
+			pen.line([Vector2(-0.08, -0.2), Vector2(-0.14, 0.08)], 0.05, true)
+			pen.line([Vector2(-0.22, -0.2), Vector2(-0.28, 0.06)], 0.05, true)
+			for i in 4:
+				pen.shape([Vector2(0.42 + i * 0.1, 0.12), Vector2(0.52 + i * 0.1, 0.1), Vector2(0.48 + i * 0.1, 0.24)])
+		"orca":
+			pen.shape([Vector2(-0.92, -0.42), Vector2(-0.7, -0.3), Vector2(-0.62, -0.66), Vector2(-0.44, -0.24), Vector2(-0.34, 0.02), Vector2(-0.1, -0.24), Vector2(0.02, -0.84), Vector2(0.24, -0.42), Vector2(0.62, -0.3), Vector2(0.94, 0.04), Vector2(0.86, 0.3), Vector2(0.5, 0.44), Vector2(0.3, 0.46), Vector2(0.2, 0.86), Vector2(0.02, 0.5), Vector2(-0.36, 0.38), Vector2(-0.6, 0.02)])
+			pen.shape([Vector2(0.42, -0.14), Vector2(0.66, -0.08), Vector2(0.6, 0.04), Vector2(0.42, 0.02)], true)
+			pen.shape([Vector2(0.9, 0.18), Vector2(0.6, 0.24), Vector2(0.2, 0.2), Vector2(-0.1, 0.24), Vector2(0.16, 0.36), Vector2(0.56, 0.36)], true)
+			pen.shape([Vector2(-0.02, -0.1), Vector2(0.14, -0.16), Vector2(0.1, -0.02)], true)
+		"octopus":
+			pen.both([Vector2(0, -0.92), Vector2(0.36, -0.84), Vector2(0.58, -0.5), Vector2(0.52, -0.1), Vector2(0.34, 0.16), Vector2(0, 0.2)])
+			pen.line([Vector2(0.36, 0.02), Vector2(0.62, 0.16), Vector2(0.86, 0.02), Vector2(0.9, -0.2)], 0.15); pen.line([Vector2(-0.36, 0.02), Vector2(-0.62, 0.16), Vector2(-0.86, 0.02), Vector2(-0.9, -0.2)], 0.15)
+			pen.line([Vector2(0.28, 0.1), Vector2(0.5, 0.42), Vector2(0.84, 0.42)], 0.15); pen.line([Vector2(-0.28, 0.1), Vector2(-0.5, 0.42), Vector2(-0.84, 0.42)], 0.15)
+			pen.line([Vector2(0.16, 0.12), Vector2(0.26, 0.56), Vector2(0.56, 0.8)], 0.15); pen.line([Vector2(-0.16, 0.12), Vector2(-0.26, 0.56), Vector2(-0.56, 0.8)], 0.15)
+			pen.line([Vector2(0.05, 0.12), Vector2(0.06, 0.6), Vector2(0.2, 0.9)], 0.15); pen.line([Vector2(-0.05, 0.12), Vector2(-0.06, 0.6), Vector2(-0.2, 0.9)], 0.15)
+			pen.dots(Vector2(0.2, -0.3), 0.12, true)
+			pen.dots(Vector2(0.2, -0.28), 0.05)
+		"crab":
+			pen.line([Vector2(0.4, 0.12), Vector2(0.66, -0.1), Vector2(0.6, -0.36)], 0.13); pen.line([Vector2(-0.4, 0.12), Vector2(-0.66, -0.1), Vector2(-0.6, -0.36)], 0.13)
+			pen.pair([Vector2(0.46, -0.42), Vector2(0.44, -0.86), Vector2(0.62, -0.6), Vector2(0.84, -0.84), Vector2(0.86, -0.4), Vector2(0.66, -0.22)])
+			pen.line([Vector2(0.46, 0.3), Vector2(0.78, 0.26), Vector2(0.92, 0.48)], 0.09); pen.line([Vector2(-0.46, 0.3), Vector2(-0.78, 0.26), Vector2(-0.92, 0.48)], 0.09)
+			pen.line([Vector2(0.42, 0.44), Vector2(0.7, 0.5), Vector2(0.76, 0.74)], 0.09); pen.line([Vector2(-0.42, 0.44), Vector2(-0.7, 0.5), Vector2(-0.76, 0.74)], 0.09)
+			pen.line([Vector2(0.3, 0.54), Vector2(0.48, 0.68), Vector2(0.46, 0.9)], 0.09); pen.line([Vector2(-0.3, 0.54), Vector2(-0.48, 0.68), Vector2(-0.46, 0.9)], 0.09)
+			pen.both([Vector2(0, -0.12), Vector2(0.36, -0.1), Vector2(0.6, 0.18), Vector2(0.42, 0.52), Vector2(0.14, 0.64), Vector2(0, 0.64)])
+			pen.line([Vector2(0.16, -0.1), Vector2(0.18, -0.34)], 0.07); pen.line([Vector2(-0.16, -0.1), Vector2(-0.18, -0.34)], 0.07)
+			pen.dots(Vector2(0.18, -0.36), 0.09)
+			pen.line([Vector2(0, 0.42), Vector2(0.2, 0.36)], 0.06, true); pen.line([Vector2(0, 0.42), Vector2(-0.2, 0.36)], 0.06, true)
+		"hornet":
+			pen.pair([Vector2(0.12, -0.24), Vector2(0.7, -0.72), Vector2(0.95, -0.5), Vector2(0.74, -0.12), Vector2(0.3, 0)])
+			pen.pair([Vector2(0.2, 0), Vector2(0.7, 0.06), Vector2(0.76, 0.3), Vector2(0.4, 0.3)])
+			pen.dot(Vector2(0, -0.6), 0.24)
+			pen.dot(Vector2(0, -0.18), 0.24)
+			pen.both([Vector2(0, 0), Vector2(0.26, 0.12), Vector2(0.28, 0.4), Vector2(0.14, 0.7), Vector2(0, 0.98)])
+			pen.line([Vector2(-0.24, 0.26), Vector2(0.24, 0.26)], 0.09, true)
+			pen.line([Vector2(-0.2, 0.5), Vector2(0.2, 0.5)], 0.09, true)
+			pen.pair([Vector2(0.06, -0.6), Vector2(0.22, -0.74), Vector2(0.2, -0.52)], true)
+			pen.line([Vector2(0.1, -0.78), Vector2(0.26, -0.95)], 0.06); pen.line([Vector2(-0.1, -0.78), Vector2(-0.26, -0.95)], 0.06)
+		"dragon":
+			pen.shape([Vector2(-0.9, 0.86), Vector2(-0.86, 0.3), Vector2(-0.66, -0.08), Vector2(-0.95, -0.2), Vector2(-0.6, -0.34), Vector2(-0.8, -0.7), Vector2(-0.36, -0.54), Vector2(-0.36, -0.95), Vector2(-0.02, -0.62), Vector2(0.24, -0.52), Vector2(0.5, -0.34), Vector2(0.74, -0.4), Vector2(0.94, -0.12), Vector2(0.9, 0.06), Vector2(0.6, 0.1), Vector2(0.2, 0.1), Vector2(0.24, 0.2), Vector2(0.76, 0.32), Vector2(0.62, 0.5), Vector2(0.2, 0.52), Vector2(-0.1, 0.4), Vector2(-0.3, 0.52), Vector2(-0.28, 0.86)])
+			pen.shape([Vector2(0, -0.34), Vector2(0.3, -0.28), Vector2(0.12, -0.16)], true)
+			pen.dot(Vector2(0.8, -0.14), 0.045, true)
+			for i in 4:
+				pen.shape([Vector2(0.3 + i * 0.14, 0.06), Vector2(0.42 + i * 0.14, 0.05), Vector2(0.37 + i * 0.14, 0.2)])
+			pen.line([Vector2(-0.6, 0.5), Vector2(-0.44, 0.14), Vector2(-0.2, 0)], 0.06, true)
+		"phoenix":
+			pen.both([Vector2(0, -0.62), Vector2(0.12, -0.4), Vector2(0.3, -0.36), Vector2(0.5, -0.6), Vector2(0.5, -0.92), Vector2(0.76, -0.66), Vector2(0.95, -0.24), Vector2(0.8, -0.26), Vector2(0.84, 0.06), Vector2(0.62, -0.02), Vector2(0.56, 0.26), Vector2(0.36, 0.1), Vector2(0.2, 0.2), Vector2(0.38, 0.56), Vector2(0.3, 0.92), Vector2(0.12, 0.66), Vector2(0, 0.98)])
+			pen.dot(Vector2(0, -0.68), 0.17)
+			pen.shape([Vector2(0.1, -0.84), Vector2(0.36, -0.66), Vector2(0.1, -0.58)])
+			pen.pair([Vector2(0.02, -0.84), Vector2(0.1, -0.98), Vector2(0.06, -0.76)])
+			pen.dot(Vector2(0.04, -0.72), 0.045, true)
+			pen.both([Vector2(0, -0.2), Vector2(0.1, -0.04), Vector2(0, 0.3)], true)
+		"duck":
+			pen.dot(Vector2(-0.04, -0.36), 0.46)
+			pen.shape([Vector2(0.3, -0.42), Vector2(0.62, -0.3), Vector2(0.95, -0.32), Vector2(0.9, -0.12), Vector2(0.6, -0.04), Vector2(0.28, -0.12)])
+			pen.shape([Vector2(-0.42, -0.1), Vector2(0.3, -0.02), Vector2(0.36, 0.3), Vector2(0.56, 0.86), Vector2(-0.6, 0.86), Vector2(-0.46, 0.3)])
+			pen.shape([Vector2(-0.42, -0.6), Vector2(-0.66, -0.84), Vector2(-0.3, -0.76)])
+			pen.dot(Vector2(0.12, -0.44), 0.07, true)
+			pen.line([Vector2(0.36, -0.22), Vector2(0.86, -0.22)], 0.05, true)
+			pen.line([Vector2(-0.42, 0.16), Vector2(0.3, 0.2)], 0.09, true)
+		"penguin":
+			pen.both([Vector2(0, -0.92), Vector2(0.26, -0.84), Vector2(0.38, -0.54), Vector2(0.5, -0.1), Vector2(0.54, 0.4), Vector2(0.36, 0.8), Vector2(0, 0.86)])
+			pen.pair([Vector2(0.46, -0.2), Vector2(0.8, 0.3), Vector2(0.7, 0.42), Vector2(0.5, 0.2)])
+			pen.both([Vector2(0, -0.3), Vector2(0.2, -0.24), Vector2(0.32, 0.2), Vector2(0.24, 0.6), Vector2(0, 0.68)], true)
+			pen.dots(Vector2(0.15, -0.6), 0.07, true)
+			pen.both([Vector2(0, -0.52), Vector2(0.12, -0.44), Vector2(0, -0.32)], true)
+			pen.pair([Vector2(0.1, 0.8), Vector2(0.4, 0.8), Vector2(0.44, 0.94), Vector2(0.08, 0.94)])
+		"claws":
+			pen.shape([Vector2(-0.52, -0.9), Vector2(-0.3, -0.4), Vector2(-0.32, 0.1), Vector2(-0.5, 0.55), Vector2(-0.8, 0.92), Vector2(-0.62, 0.3), Vector2(-0.58, -0.2)])
+			pen.shape([Vector2(-0.04, -0.9), Vector2(0.18, -0.4), Vector2(0.16, 0.1), Vector2(-0.02, 0.55), Vector2(-0.32, 0.92), Vector2(-0.14, 0.3), Vector2(-0.1, -0.2)])
+			pen.shape([Vector2(0.44, -0.9), Vector2(0.66, -0.4), Vector2(0.64, 0.1), Vector2(0.46, 0.55), Vector2(0.16, 0.92), Vector2(0.34, 0.3), Vector2(0.38, -0.2)])
+		"wings":
+			pen.both([Vector2(0, -0.16), Vector2(0.12, -0.34), Vector2(0.4, -0.6), Vector2(0.96, -0.76), Vector2(0.88, -0.4), Vector2(0.8, -0.36), Vector2(0.8, -0.1), Vector2(0.68, -0.06), Vector2(0.64, 0.18), Vector2(0.5, 0.2), Vector2(0.42, 0.42), Vector2(0.22, 0.36), Vector2(0.1, 0.6), Vector2(0, 0.7)])
+			pen.line([Vector2(0.2, -0.14), Vector2(0.5, -0.34), Vector2(0.76, -0.42)], 0.06, true); pen.line([Vector2(-0.2, -0.14), Vector2(-0.5, -0.34), Vector2(-0.76, -0.42)], 0.06, true)
+			pen.line([Vector2(0.18, 0.06), Vector2(0.44, -0.06), Vector2(0.66, -0.12)], 0.06, true); pen.line([Vector2(-0.18, 0.06), Vector2(-0.44, -0.06), Vector2(-0.66, -0.12)], 0.06, true)
+			pen.line([Vector2(0.14, 0.24), Vector2(0.34, 0.18), Vector2(0.48, 0.12)], 0.06, true); pen.line([Vector2(-0.14, 0.24), Vector2(-0.34, 0.18), Vector2(-0.48, 0.12)], 0.06, true)
+		"viking":
+			pen.pair([Vector2(0.44, -0.2), Vector2(0.66, -0.24), Vector2(0.8, -0.5), Vector2(0.76, -0.92), Vector2(0.98, -0.5), Vector2(0.88, -0.06), Vector2(0.5, 0.1)])
+			pen.both([Vector2(0, -0.7), Vector2(0.3, -0.62), Vector2(0.5, -0.3), Vector2(0.52, 0.08), Vector2(0, 0.08)])
+			pen.line([Vector2(-0.52, -0.08), Vector2(0.52, -0.08)], 0.1, true)
+			pen.line([Vector2(0, -0.66), Vector2(0, -0.12)], 0.08, true)
+			pen.both([Vector2(0, 0), Vector2(0.12, 0.04), Vector2(0.08, 0.34), Vector2(0, 0.4)])
+			pen.pair([Vector2(0.16, 0.12), Vector2(0.5, 0.12), Vector2(0.48, 0.5), Vector2(0.24, 0.94), Vector2(0.08, 0.98), Vector2(0.1, 0.5)])
+			pen.dots(Vector2(0.27, 0.24), 0.07, true)
+			pen.both([Vector2(0, 0.46), Vector2(0.22, 0.4), Vector2(0.18, 0.56), Vector2(0, 0.6)], true)
+		"spartan":
+			var crest := []
+			for a in range(-200, 21, 14):
+				crest.append(Vector2.from_angle(deg_to_rad(a)) * Vector2(0.62, 0.72) + Vector2(-0.12, -0.12))
+			pen.line(crest, 0.24)
+			pen.shape([Vector2(-0.52, 0.1), Vector2(-0.46, -0.3), Vector2(-0.16, -0.52), Vector2(0.2, -0.5), Vector2(0.46, -0.26), Vector2(0.52, 0.06), Vector2(0.5, 0.36), Vector2(0.44, 0.9), Vector2(0.2, 0.8), Vector2(0.24, 0.42), Vector2(0.1, 0.34), Vector2(0.04, 0.5), Vector2(-0.06, 0.9), Vector2(-0.44, 0.7)])
+			pen.shape([Vector2(0.1, 0.04), Vector2(0.48, 0), Vector2(0.46, 0.2), Vector2(0.24, 0.22)], true)
+			pen.line(crest.map(func(p): return p * 0.98), 0.05, true)
+		"pirate":
+			pen.line([Vector2(-0.8, 0.48), Vector2(0.8, 0.94)], 0.13); pen.line([Vector2(0.8, 0.48), Vector2(-0.8, 0.94)], 0.13)
+			pen.line([Vector2(0.72, 0.46), Vector2(0.84, 0.52)], 0.13); pen.line([Vector2(-0.72, 0.46), Vector2(-0.84, 0.52)], 0.13)
+			pen.dot(Vector2(0, 0.12), 0.46)
+			pen.both([Vector2(0, 0.4), Vector2(0.26, 0.4), Vector2(0.24, 0.72), Vector2(0, 0.76)])
+			pen.both([Vector2(0, -0.92), Vector2(0.3, -0.82), Vector2(0.5, -0.5), Vector2(0.95, -0.36), Vector2(0.86, -0.12), Vector2(0.5, -0.2), Vector2(0, -0.24)])
+			pen.both([Vector2(0, -0.72), Vector2(0.12, -0.6), Vector2(0, -0.46)], true)
+			pen.dot(Vector2(0.18, 0.12), 0.13, true)
+			pen.shape([Vector2(-0.36, 0), Vector2(-0.06, 0.02), Vector2(-0.1, 0.24), Vector2(-0.3, 0.24)], true)
+			pen.line([Vector2(-0.42, -0.1), Vector2(0.4, 0.04)], 0.05, true)
+			pen.both([Vector2(0, 0.3), Vector2(0.07, 0.42), Vector2(0, 0.42)], true)
+			pen.line([Vector2(-0.08, 0.58), Vector2(-0.08, 0.74)], 0.04, true)
+			pen.line([Vector2(0.08, 0.58), Vector2(0.08, 0.74)], 0.04, true)
+		"ninja":
+			pen.dot(Vector2(0, 0.02), 0.7)
+			pen.shape([Vector2(0.56, -0.3), Vector2(0.95, -0.6), Vector2(0.86, -0.26), Vector2(0.98, -0.02), Vector2(0.62, -0.06)])
+			pen.both([Vector2(0, -0.2), Vector2(0.54, -0.24), Vector2(0.56, 0.04), Vector2(0.3, 0.12), Vector2(0, 0.08)], true)
+			pen.pair([Vector2(0.08, -0.06), Vector2(0.42, -0.16), Vector2(0.36, 0.04), Vector2(0.16, 0.04)])
+			pen.dots(Vector2(0.26, -0.05), 0.05, true)
+			pen.line([Vector2(-0.6, -0.34), Vector2(0.6, -0.34)], 0.06, true)
+		"samurai":
+			pen.pair([Vector2(0.06, -0.52), Vector2(0.3, -0.62), Vector2(0.62, -0.96), Vector2(0.5, -0.52), Vector2(0.14, -0.3)])
+			pen.both([Vector2(0, -0.62), Vector2(0.32, -0.54), Vector2(0.5, -0.24), Vector2(0.92, 0.1), Vector2(0.84, 0.36), Vector2(0.52, 0.18), Vector2(0.5, 0.36), Vector2(0.3, 0.86), Vector2(0, 0.92)])
+			pen.both([Vector2(0, -0.1), Vector2(0.44, -0.14), Vector2(0.42, 0.14), Vector2(0.12, 0.2), Vector2(0, 0.12)], true)
+			pen.pair([Vector2(0.1, 0.02), Vector2(0.34, -0.06), Vector2(0.3, 0.08)])
+			pen.both([Vector2(0, 0.44), Vector2(0.28, 0.38), Vector2(0.2, 0.62), Vector2(0, 0.66)], true)
+			pen.line([Vector2(-0.44, -0.26), Vector2(0.44, -0.26)], 0.05, true)
+		"cowboy":
+			pen.both([Vector2(0, -0.7), Vector2(0.12, -0.78), Vector2(0.34, -0.74), Vector2(0.44, -0.2), Vector2(0.7, -0.22), Vector2(0.97, -0.44), Vector2(0.86, 0), Vector2(0.5, 0.16), Vector2(0, 0.2)])
+			pen.line([Vector2(-0.42, -0.18), Vector2(0.42, -0.18)], 0.1, true)
+			pen.both([Vector2(0, 0.26), Vector2(0.4, 0.24), Vector2(0.36, 0.6), Vector2(0.18, 0.9), Vector2(0, 0.95)])
+			pen.both([Vector2(0, 0.5), Vector2(0.4, 0.36), Vector2(0.36, 0.62), Vector2(0.18, 0.9), Vector2(0, 0.96)], true)
+			pen.both([Vector2(0, 0.58), Vector2(0.33, 0.44), Vector2(0.28, 0.66), Vector2(0.14, 0.84), Vector2(0, 0.88)])
+			pen.dots(Vector2(0.18, 0.36), 0.055, true)
+		"trident":
+			pen.line([Vector2(0, 0.92), Vector2(0, -0.4)], 0.13)
+			pen.shape([Vector2(-0.13, -0.5), Vector2(0, -0.96), Vector2(0.13, -0.5)])
+			pen.line([Vector2(0, 0.06), Vector2(0.36, 0), Vector2(0.48, -0.24), Vector2(0.48, -0.46)], 0.12); pen.line([Vector2(0, 0.06), Vector2(-0.36, 0), Vector2(-0.48, -0.24), Vector2(-0.48, -0.46)], 0.12)
+			pen.pair([Vector2(0.35, -0.42), Vector2(0.52, -0.82), Vector2(0.61, -0.42)])
+			pen.line([Vector2(-0.16, 0.3), Vector2(0.16, 0.3)], 0.12)
+		"arrows":
+			pen.line([Vector2(-0.6, 0.66), Vector2(0.56, -0.6)], 0.09); pen.line([Vector2(0.6, 0.66), Vector2(-0.56, -0.6)], 0.09)
+			pen.pair([Vector2(0.38, -0.56), Vector2(0.84, -0.88), Vector2(0.62, -0.38)])
+			pen.pair([Vector2(-0.5, 0.38), Vector2(-0.8, 0.56), Vector2(-0.92, 0.92), Vector2(-0.6, 0.8), Vector2(-0.38, 0.56)])
+			pen.line([Vector2(-0.86, 0.86), Vector2(-0.56, 0.56)], 0.05, true); pen.line([Vector2(0.86, 0.86), Vector2(0.56, 0.56)], 0.05, true)
+			pen.dot(Vector2.ZERO, 0.12)
+		"cannon":
+			pen.shape([Vector2(-0.86, 0), Vector2(-0.72, -0.26), Vector2(0.6, -0.74), Vector2(0.72, -0.8), Vector2(0.9, -0.36), Vector2(0.78, -0.3), Vector2(-0.4, 0.3), Vector2(-0.74, 0.26)])
+			pen.dot(Vector2(-0.2, 0.42), 0.42)
+			pen.dot(Vector2(-0.2, 0.42), 0.28, true)
+			pen.dot(Vector2(-0.2, 0.42), 0.1)
+			for k in 6:
+				pen.line([Vector2(-0.2, 0.42), Vector2(-0.2, 0.42) + Vector2.from_angle(k * PI / 3) * 0.34], 0.07)
+			pen.line([Vector2(0.5, -0.68), Vector2(0.68, -0.28)], 0.06, true)
+			pen.dot(Vector2(0.66, 0.56), 0.2)
+			pen.dot(Vector2(-0.88, 0.02), 0.1)
+		"castle":
+			pen.both([Vector2(0, -0.5), Vector2(0.14, -0.5), Vector2(0.14, -0.32), Vector2(0.3, -0.32), Vector2(0.3, 0.84), Vector2(0, 0.84)])
+			pen.pair([Vector2(0.36, -0.86), Vector2(0.5, -0.86), Vector2(0.5, -0.7), Vector2(0.6, -0.7), Vector2(0.6, -0.86), Vector2(0.74, -0.86), Vector2(0.74, -0.7), Vector2(0.82, -0.7), Vector2(0.82, -0.86), Vector2(0.94, -0.86), Vector2(0.94, -0.4), Vector2(0.86, -0.3), Vector2(0.86, 0.84), Vector2(0.4, 0.84), Vector2(0.4, -0.3), Vector2(0.36, -0.4)])
+			pen.both([Vector2(0, 0.2), Vector2(0.12, 0.26), Vector2(0.18, 0.44), Vector2(0.18, 0.86), Vector2(0, 0.86)], true)
+			pen.line([Vector2(-0.63, -0.1), Vector2(-0.63, 0.1)], 0.12, true)
+			pen.line([Vector2(0.63, -0.1), Vector2(0.63, 0.1)], 0.12, true)
+		"ship":
+			pen.shape([Vector2(-0.95, 0.34), Vector2(-0.7, 0.4), Vector2(0.62, 0.4), Vector2(0.95, 0.2), Vector2(0.66, 0.84), Vector2(-0.6, 0.84)])
+			pen.line([Vector2(-0.3, 0.36), Vector2(-0.3, -0.8)], 0.08)
+			pen.line([Vector2(0.3, 0.36), Vector2(0.3, -0.9)], 0.08)
+			pen.shape([Vector2(-0.62, -0.66), Vector2(-0, -0.6), Vector2(0.06, -0.2), Vector2(-0.02, 0.16), Vector2(-0.66, 0.2), Vector2(-0.52, -0.2)])
+			pen.shape([Vector2(0.06, -0.78), Vector2(0.64, -0.7), Vector2(0.76, -0.24), Vector2(0.62, 0.16), Vector2(0.04, 0.18), Vector2(0.18, -0.3)])
+			pen.shape([Vector2(0.3, -0.98), Vector2(0.62, -0.92), Vector2(0.3, -0.84)])
+			pen.line([Vector2(-0.66, 0.56), Vector2(0.66, 0.54)], 0.05, true)
+		"jet":
+			pen.both([Vector2(0, -0.97), Vector2(0.1, -0.7), Vector2(0.13, -0.34), Vector2(0.92, 0.24), Vector2(0.92, 0.42), Vector2(0.16, 0.24), Vector2(0.13, 0.56), Vector2(0.4, 0.78), Vector2(0.4, 0.9), Vector2(0, 0.82)])
+			pen.both([Vector2(0, -0.7), Vector2(0.05, -0.56), Vector2(0, -0.34)], true)
+			pen.line([Vector2(0.3, 0.02), Vector2(0.3, 0.26)], 0.05, true); pen.line([Vector2(-0.3, 0.02), Vector2(-0.3, 0.26)], 0.05, true)
+		"train":
+			pen.both([Vector2(0, -0.72), Vector2(0.36, -0.68), Vector2(0.54, -0.4), Vector2(0.56, 0.3), Vector2(0, 0.34)])
+			pen.dot(Vector2(0, -0.2), 0.3, true)
+			pen.dot(Vector2(0, -0.2), 0.2)
+			pen.both([Vector2(0, -0.96), Vector2(0.16, -0.96), Vector2(0.12, -0.7), Vector2(0, -0.7)])
+			pen.pair([Vector2(0, 0.4), Vector2(0.62, 0.36), Vector2(0.86, 0.9), Vector2(0, 0.9)])
+			pen.line([Vector2(0.12, 0.46), Vector2(0.18, 0.84)], 0.06, true); pen.line([Vector2(-0.12, 0.46), Vector2(-0.18, 0.84)], 0.06, true)
+			pen.line([Vector2(0.34, 0.46), Vector2(0.5, 0.84)], 0.06, true); pen.line([Vector2(-0.34, 0.46), Vector2(-0.5, 0.84)], 0.06, true)
+			pen.dots(Vector2(0.46, 0.18), 0.08, true)
+		"target":
+			pen.ring(Vector2.ZERO, 0.66, 0.15)
+			pen.dot(Vector2(0, 0), 0.26)
+			pen.dot(Vector2(0, 0), 0.1, true)
+			pen.line([Vector2(0.52, 0), Vector2(0.92, 0)], 0.14)
+			pen.line([Vector2(-0.52, 0), Vector2(-0.92, 0)], 0.14)
+			pen.line([Vector2(0, 0.52), Vector2(0, 0.92)], 0.14)
+			pen.line([Vector2(0, -0.52), Vector2(0, -0.92)], 0.14)
+		"volcano":
+			pen.shape([Vector2(-0.95, 0.86), Vector2(-0.5, 0.3), Vector2(-0.26, -0.18), Vector2(0.26, -0.18), Vector2(0.5, 0.3), Vector2(0.95, 0.86)])
+			pen.shape([Vector2(-0.2, -0.2), Vector2(0.2, -0.2), Vector2(0.24, 0.12), Vector2(0.1, 0.02), Vector2(0.06, 0.36), Vector2(-0.06, 0.1), Vector2(-0.18, 0.24)], true)
+			pen.line([Vector2(0, -0.32), Vector2(0, -0.8)], 0.13)
+			pen.line([Vector2(-0.16, -0.34), Vector2(-0.4, -0.7)], 0.12)
+			pen.line([Vector2(0.16, -0.34), Vector2(0.4, -0.7)], 0.12)
+			pen.dot(Vector2(-0.6, -0.56), 0.09)
+			pen.dot(Vector2(0.6, -0.56), 0.09)
+			pen.dot(Vector2(0.18, -0.92), 0.07)
+		"storm":
+			pen.dot(Vector2(-0.42, -0.2), 0.34)
+			pen.dot(Vector2(0.06, -0.44), 0.44)
+			pen.dot(Vector2(0.52, -0.16), 0.32)
+			pen.shape([Vector2(-0.5, -0.3), Vector2(0.5, -0.3), Vector2(0.56, 0.16), Vector2(-0.46, 0.14)])
+			pen.shape([Vector2(0.1, -0.06), Vector2(-0.34, 0.52), Vector2(-0.06, 0.5), Vector2(-0.2, 0.98), Vector2(0.36, 0.32), Vector2(0.06, 0.34), Vector2(0.3, -0.06)], true)
+			pen.shape([Vector2(0.1, 0.04), Vector2(-0.2, 0.44), Vector2(0.04, 0.42), Vector2(-0.06, 0.78), Vector2(0.24, 0.4), Vector2(-0.02, 0.42), Vector2(0.24, 0.04)])
+		"planet":
+			pen.dot(Vector2(0, 0), 0.54)
+			var band := []
+			for a in range(-20, 201, 10):
+				band.append((Vector2.from_angle(deg_to_rad(a)) * Vector2(0.92, 0.26)).rotated(-0.4))
+			pen.line(band, 0.22, true)
+			pen.line(band, 0.11)
+			pen.dot(Vector2(-0.2, -0.28), 0.09, true)
+			pen.dot(Vector2(0.14, -0.34), 0.06, true)
+			pen.dot(Vector2(0.76, 0.62), 0.1)
+		"hurricane":
+			for s in [0.0, PI]:
+				var arm := []
+				for k in 12:
+					arm.append(Vector2.from_angle(-0.5 + k * 0.24 + s) * (0.93 - k * 0.045))
+				pen.line(arm, 0.17)
+			pen.dot(Vector2(0, 0), 0.5)
+			pen.dot(Vector2(0, 0), 0.2, true)
+		"sword":
+			pen.both([Vector2(0, -0.98), Vector2(0.13, -0.76), Vector2(0.11, 0.32), Vector2(0, 0.32)])
+			pen.line([Vector2(-0.4, 0.36), Vector2(0.4, 0.36)], 0.13)
+			pen.line([Vector2(0, 0.4), Vector2(0, 0.76)], 0.13)
+			pen.dot(Vector2(0, 0.84), 0.13)
+			pen.line([Vector2(0, -0.7), Vector2(0, 0.24)], 0.04, true)
+		"torch":
+			pen.shape([Vector2(0.02, -0.96), Vector2(0.18, -0.62), Vector2(0.36, -0.46), Vector2(0.34, -0.1), Vector2(0.2, 0.06), Vector2(-0.2, 0.06), Vector2(-0.36, -0.1), Vector2(-0.34, -0.44), Vector2(-0.18, -0.4), Vector2(-0.14, -0.68)])
+			pen.shape([Vector2(0.02, -0.46), Vector2(0.14, -0.22), Vector2(0.08, -0.04), Vector2(-0.08, -0.04), Vector2(-0.14, -0.2)], true)
+			pen.both([Vector2(0, 0.1), Vector2(0.36, 0.1), Vector2(0.3, 0.28), Vector2(0, 0.28)])
+			pen.both([Vector2(0, 0.32), Vector2(0.2, 0.32), Vector2(0.09, 0.97), Vector2(0, 0.97)])
+		"compass":
+			pen.ring(Vector2.ZERO, 0.8, 0.12)
+			for k in 4:
+				pen.shape([Vector2(-0.15, -0.15), Vector2(0, -0.74), Vector2(0.15, -0.15), Vector2(0, 0)].map(func(p): return p.rotated(k * PI / 2)))
+			for k in 4:
+				pen.shape([Vector2(-0.1, -0.16), Vector2(0, -0.46), Vector2(0.1, -0.16), Vector2(0, 0)].map(func(p): return p.rotated(PI / 4 + k * PI / 2)))
+			pen.dot(Vector2(0, 0), 0.08, true)
 
-## Draws shapes sized to the logo.
+## Turns a logo into simple steps to draw, about 2 units wide.
 class Pen:
-	var on: CanvasItem
-	var at: Vector2
-	var r: float
-	var c: Color
-	var hole: Color
+	enum { MAIN, HOLE, SHADE, EDGE }
+	const AROUND := 0.075        ## width of the dark edge
 
-	func _init(canvas: CanvasItem, middle: Vector2, size: float, color: Color, gap: Color) -> void:
-		on = canvas
-		at = middle
-		r = size
-		c = color
-		hole = gap
+	var steps := []
+	var edge := false            ## only the dark edge around the logo, not the logo
+	var dark := PackedVector2Array()   ## everything on the side away from the light
+
+	func _init(edge_only: bool, away: Vector2) -> void:
+		edge = edge_only
+		if away != Vector2.ZERO:
+			var way := away.normalized()
+			var along := way.orthogonal() * 3
+			dark = PackedVector2Array([along, -along, -along + way * 3, along + way * 3])
+
+	## Shading goes on after everything it covers, so no seams show where two shapes overlap.
+	func in_order() -> Array:
+		var out := []
+		var later := []
+		for s in steps:
+			if s.tint == SHADE:
+				later.append(s)
+				continue
+			if s.tint == HOLE:
+				out.append_array(later)
+				later = []
+			out.append(s)
+		return out + later
 
 	func shape(pts: Array, cut := false) -> void:
+		if edge and cut:
+			return
+		_fill(_rounded(PackedVector2Array(pts)), cut)
+
+	## Takes the points off the corners, so nothing looks cut out with scissors.
+	func _rounded(p: PackedVector2Array) -> PackedVector2Array:
 		var out := PackedVector2Array()
-		for p in pts:
-			out.append(at + p * r)
-		on.draw_colored_polygon(out, hole if cut else c)
-		out.append(out[0])
-		on.draw_polyline(out, hole if cut else c, 1.0, true)   # smooth edges
+		for i in p.size():
+			var a := p[i - 1]
+			var b := p[i]
+			var d := p[(i + 1) % p.size()]
+			var before := b.move_toward(a, minf(0.055, b.distance_to(a) * 0.3))
+			var after := b.move_toward(d, minf(0.055, b.distance_to(d) * 0.3))
+			out.append(before)
+			out.append((before + after) / 4 + b / 2)
+			out.append(after)
+		return out
+
+	func _fill(p: PackedVector2Array, cut: bool) -> void:
+		_add_shape(p, EDGE if edge else (HOLE if cut else MAIN), AROUND * 2 if edge else 0.0)
+		if not edge and not cut:
+			for part in Geometry2D.intersect_polygons(p, dark):
+				_add_shape(part, SHADE, 0.0)
+
+	func _add_shape(p: PackedVector2Array, tint: int, wide: float) -> void:
+		var cut_up := Geometry2D.triangulate_polygon(p)
+		if cut_up:
+			steps.append({"pts": p, "cut_up": cut_up, "tint": tint, "wide": wide})
 
 	## The right half, top to bottom. The left half is its mirror.
 	func both(pts: Array, cut := false) -> void:
@@ -398,18 +822,42 @@ class Pen:
 		shape(pts.map(func(p): return Vector2(-p.x, p.y)), cut)
 
 	func dot(p: Vector2, size: float, cut := false) -> void:
-		on.draw_circle(at + p * r, size * r, hole if cut else c, true, -1.0, true)
+		if edge or cut:
+			if not (edge and cut):
+				steps.append({"pts": PackedVector2Array([p]), "tint": EDGE if edge else HOLE, "wide": size + (AROUND if edge else 0.0)})
+			return
+		var round := PackedVector2Array()
+		for i in 32:
+			round.append(p + Vector2.from_angle((i + 0.5) * TAU / 32) * size)
+		_fill(round, false)
 
 	func dots(p: Vector2, size: float, cut := false) -> void:
 		dot(p, size, cut)
 		dot(Vector2(-p.x, p.y), size, cut)
 
 	func ring(p: Vector2, size: float, wide: float) -> void:
-		on.draw_arc(at + p * r, size * r, 0, TAU, 28, c, wide * r, true)
+		var pts := []
+		for i in 33:
+			pts.append(p + Vector2.from_angle(i * TAU / 32) * size)
+		line(pts, wide)
 
 	func line(pts: Array, wide: float, cut := false) -> void:
-		var out := PackedVector2Array()
-		for p in pts:
-			out.append(at + p * r)
-			on.draw_circle(at + p * r, wide * r / 2, hole if cut else c, true, -1.0, true)   # round ends and corners
-		on.draw_polyline(out, hole if cut else c, wide * r, true)
+		if edge and cut:
+			return
+		var path := PackedVector2Array(pts)
+		_add_line(path, path, wide + (AROUND * 2 if edge else 0.0), EDGE if edge else (HOLE if cut else MAIN))
+		if not edge and not cut:
+			for part in Geometry2D.intersect_polyline_with_polygon(path, dark):
+				var ends := PackedVector2Array()
+				for p in path:
+					for q in part:
+						if p.distance_to(q) < 0.001:
+							ends.append(p)
+							break
+				if part.size() > 1 and part[0].distance_to(part[-1]) + part.size() > 2.01:
+					_add_line(part, ends, wide, SHADE)
+
+	func _add_line(path: PackedVector2Array, caps: PackedVector2Array, wide: float, tint: int) -> void:
+		for p in caps:   # round ends and corners
+			steps.append({"pts": PackedVector2Array([p]), "tint": tint, "wide": wide / 2})
+		steps.append({"pts": path, "tint": tint, "wide": wide})
