@@ -63,7 +63,7 @@ KICKS
 Red: it hooks left or right. Past the orange line, a punt is a touchback.
 4th down: K kicks, P punts. F: call a fair catch on a punt. Steer away from a kick to let it bounce.
 A kickoff with almost no power is an onside kick.
-T: timeout, three each half. Before the snap, it lets you pick again.
+T: timeout, three each half. Before the snap, it lets you pick again. Esc: pause.
 Clock: NFL rules. It stops for incomplete passes, scores, turnovers and the two-minute warning. Out of bounds stops it briefly, or until the snap in the last 2:00 of the 2nd quarter and 5:00 of the 4th.
 You have 40 seconds to snap, or 25 after a stoppage. Overtime: both teams get the ball, then the next score wins.
 Interceptions are live. Yours: run it back. Theirs: tackle him. Tab takes the closest man, Space dives.
@@ -121,6 +121,8 @@ var page: Control           ## the team or drawing screen, while one is open
 var hud: Label
 var board: Board
 var stop_button: Button     ## timeout
+var pause_button: Button
+var pause: PauseScreen
 var spike_button: Button
 var kneel_button: Button
 var quit: Button
@@ -144,6 +146,9 @@ func _ready() -> void:
 				InputMap.action_add_event(a, e)
 	Badge.start()
 	_build_ui()
+	pause = PauseScreen.new()
+	pause.asked.connect(func(on: bool): if online(): link.send({"t": "pause", "on": on}))
+	layer.add_child(pause)
 	field.play_over.connect(_on_play_over)
 	field.kicked.connect(_kick_ready)
 	show_title()
@@ -159,6 +164,7 @@ func _build_ui() -> void:
 	stop_button = _side_button("Timeout", call_timeout, 300)
 	spike_button = _side_button("Spike", func(): _pick({"kick": "spike"}) if online() else _announce(game.spike()), 350)
 	kneel_button = _side_button("Kneel", func(): _pick({"kick": "kneel"}) if online() else _announce(game.kneel()), 400)
+	pause_button = _side_button("Pause", pause_game, 450)
 	tests = VBoxContainer.new()
 	tests.position = Vector2(1132, 90)
 	tests.add_theme_constant_override("separation", 8)
@@ -252,6 +258,7 @@ func _update_hud() -> void:
 	hud.visible = screen in [PICK, SETUP, KICK, LIVE, RESULT]
 	board.visible = hud.visible and game != null
 	stop_button.visible = hud.visible and can_timeout()
+	pause_button.visible = can_pause()
 	tests.visible = testing() and screen == PICK
 	var mine: bool = hud.visible and game != null and on_offense and screen in [PICK, SETUP] and not game.converting
 	spike_button.visible = mine and game.can_spike()
@@ -323,6 +330,7 @@ func _go_online() -> void:
 	field.look_at_yard(50)
 	if link == null:
 		link = Online.new(self)
+		link.process_mode = Node.PROCESS_MODE_ALWAYS   # still listens while paused
 		add_child(link)
 	var l := Lobby.new(link, quarter_length)
 	l.back.connect(show_title)
@@ -422,7 +430,16 @@ func _pick(choice: Dictionary) -> void:
 		_clear_menu()
 		banner.text = "Waiting"
 
+func can_pause() -> bool:
+	return game != null and screen in [PICK, SETUP, KICK, LIVE, RESULT] and not help.visible
+
+## Online, this stops both computers, and either player can go on.
+func pause_game() -> void:
+	if can_pause():
+		pause._ask(true)
+
 func link_lost(words: String) -> void:
+	pause.stop_now()
 	_close()
 	game = null
 	field.clear()
@@ -1234,10 +1251,11 @@ func _send_keys(delta: float) -> void:
 	var dir := Input.get_vector("left", "right", "down", "up") if screen == LIVE and not help.visible else Vector2.ZERO
 	if field.flip:
 		dir = -dir
-	if dir != sent_dir or (sent_age > 0.25 and dir != Vector2.ZERO):
+	field.me.raw = dir
+	if dir != sent_dir or (sent_age > 0.05 and screen == LIVE):
 		sent_dir = dir
 		sent_age = 0
-		link.send({"t": "dir", "v": dir})
+		link.send({"t": "dir", "v": dir, "k": field.now_time})
 
 func _take(at: Vector2) -> void:
 	var g := field.defender_at(at)
@@ -1276,6 +1294,9 @@ func _tap(side: int) -> void:
 func _key(k: int) -> void:
 	if k == KEY_T:
 		call_timeout()
+		return
+	if k == KEY_ESCAPE:
+		pause_game()
 		return
 	var n := k - KEY_1
 	match screen:

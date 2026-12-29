@@ -7,7 +7,7 @@ extends Node
 ## Only needed when you run the game from Godot instead of the web page.
 ## Example: "wss://xs-and-os.onrender.com/play"
 const SERVER := ""
-const SENDS := 30.0             ## how many times a second the host sends the field
+const SENDS := 40.0             ## how many times a second the host sends the field
 const DEFENSE_WAIT := 12.0      ## seconds the defense has to pick once the offense has
 const JOINING := 75.0           ## a sleeping server takes about a minute to wake up
 
@@ -128,7 +128,7 @@ func _process(delta: float) -> void:
 		if waiting <= 0:
 			socket.close()
 			_say("Could not reach the server")
-	if hosting and playing:
+	if hosting and playing and not get_tree().paused:
 		_host_sends(delta)
 
 func _say(words: String) -> void:
@@ -259,6 +259,9 @@ func _other_says(m: Dictionary) -> void:
 		return
 	if not playing:
 		return
+	if m.t == "pause":
+		main.pause.turn(m.on == true)
+		return
 	if hosting:
 		_guest_says(m)
 	else:
@@ -271,6 +274,8 @@ func _guest_says(m: Dictionary) -> void:
 		"dir":
 			if main.field.them:
 				main.field.them.raw = m.v
+				main.field.echo = m.get("k", -1.0)
+				main.field.echo_at = main.field.now_time
 		"do":
 			if main.screen in [main.SETUP, main.LIVE]:
 				main.field.as_them(func(): main.do_act(m.a, m.v))

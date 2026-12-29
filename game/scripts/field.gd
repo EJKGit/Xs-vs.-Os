@@ -127,6 +127,8 @@ class Guy:
 	var touching := false
 	var seen := Vector2.ZERO    ## online guest: where the host last said he was
 	var seen_vel := Vector2.ZERO
+	var top := 0.0          ## top speed and grip right now, for the guest to steer him with
+	var grip := 26.0
 	var hold := 1.0         ## how fast the man he blocks gets loose. Lower = better blocker
 	var hands := 1.0        ## how often a contested ball gets broken up on him. Lower = better hands
 	var drops := 1.0        ## how often he drops a hard catch
@@ -745,6 +747,7 @@ func user_switch() -> void:
 # ------------------------------------------------------------------ simulation
 
 func _physics_process(delta: float) -> void:
+	now_time += delta
 	strike_time = maxf(0, strike_time - delta)
 	if state == SET and meter > 0:
 		_run_meter(delta)
@@ -892,6 +895,8 @@ func step(dt: float, user_dir := Vector2.ZERO) -> void:
 			grip = 70.0
 		if g.stun > 0:
 			grip = 7.0   # sliding, off balance
+		g.top = top if h == null or h.moved else top * USER_SPEED_BONUS
+		g.grip = grip
 		g.vel = g.vel.move_toward(want * top, grip * dt)
 		g.pos += g.vel * dt
 		if g != carrier:
@@ -2228,8 +2233,21 @@ const STATE := ["state", "kick", "stage", "los", "first_down", "clock", "ball", 
 	"throw_from", "land", "handed_off", "rpo", "motion", "returning", "jet", "scheme", "word", "word_at", "word_time", "word_color",
 	"hop", "post_glow", "kick_spot", "kick_time", "hang", "fair", "pitching", "show_move", "choosing", "kick_reach", "kick_leg", "kick_miss", "wind", "kick_dir", "kick_far", "cross", "kick_skill", "doink", "after"]
 
-var picture_age := 0.0
+var now_time := 0.0         ## this computer's own running clock
 var ball_seen := Vector2.ZERO
+var picture_time := 0.0     ## the host's clock when the last picture was taken
+var ahead_by := INF         ## the host's clock minus ours, going by the fastest pictures
+var clock_seen := 0.0
+var air_seen := 0.0
+var echo := -1.0            ## host: the guest's clock when he sent his last key press, and when it got here
+var echo_at := 0.0
+var steer_ok := false       ## guest: whether his player goes where he steers right now
+var steer_moved := false
+var guessing := false       ## guest: his player moves right away, without waiting to hear from the host
+var guess_vel := Vector2.ZERO
+var guess_idle := 0.0
+var guess_off := Vector2.ZERO    ## how far off we were
+var guess_path := []        ## where we had him, and when, to check against the host
 
 func _id_of(g: Guy) -> String:
 	return g.id if g else ""
@@ -2244,6 +2262,8 @@ func describe() -> Dictionary:
 
 func show_lineup(d: Dictionary) -> void:
 	_reset()
+	guessing = false
+	picture_time = 0
 	mirror = true
 	kick = d.now.s[1]
 	user_offense = d.offense
@@ -2280,7 +2300,17 @@ func picture() -> Dictionary:
 	for name in STATE:
 		list.append(get(name))
 	return {"s": list, "p": spots, "who": [_id_of(carrier), _id_of(target), _id_of(taker), _id_of(hitter), _id_of(them.guy if them else null)],
-		"run": [carrier.contact, carrier.toughness, carrier.move, carrier.move_dir] if carrier else []}
+		"run": [carrier.contact, carrier.toughness, carrier.move, carrier.move_dir] if carrier else [],
+		"t": now_time, "e": echo + now_time - echo_at if echo >= 0 else -1.0, "you": _steering()}
+
+## Host: what the guest needs to move his own player without waiting.
+func _steering() -> Array:
+	var g: Guy = them.guy if them else null
+	if g == null or state != LIVE or motion or g.stun > 0 or g.move != "" or them.stale != Vector2.ZERO:
+		return [false, false, 0.0, 0.0]
+	if (in_air and g == target and them.follow) or (runner and not handed_off and not rpo):
+		return [false, false, 0.0, 0.0]
+	return [true, them.moved, g.top, g.grip]
 
 func show_picture(d: Dictionary) -> void:
 	if not mirror or d.p.size() != guys.size() * 3:
@@ -2290,14 +2320,23 @@ func show_picture(d: Dictionary) -> void:
 		set(STATE[i], d.s[i])
 	if word != old_word and word != "":
 		slow = 0.0
-	var gap := clampf(picture_age, 0.015, 0.2)
+	var gap := clampf(d.t - picture_time, 0.015, 0.25) if picture_time > 0 else 0.2
+	var first := picture_time == 0
 	for i in guys.size():
 		var g := guys[i]
 		var spot := Vector2(d.p[i * 3], d.p[i * 3 + 1])
-		g.seen_vel = (spot - g.seen) / gap if spot.distance_to(g.seen) < 3 else Vector2.ZERO
+		g.seen_vel = (spot - g.seen) / gap if spot.distance_to(g.seen) < 3 and not first else Vector2.ZERO
 		g.seen = spot
 		g.stun = d.p[i * 3 + 2]
-	picture_age = 0
+	picture_time = d.t
+	# Pictures that got held up on the way don't count: we go by the ones that came straight through.
+	var gone: float = d.t - now_time
+	if ahead_by == INF or gone > ahead_by or absf(gone - ahead_by) > 0.6:
+		ahead_by = gone
+	else:
+		ahead_by += (gone - ahead_by) * 0.01
+	clock_seen = clock
+	air_seen = air_time
 	ball_seen = ball
 	carrier = by_id.get(d.who[0])
 	target = by_id.get(d.who[1])
@@ -2308,6 +2347,15 @@ func show_picture(d: Dictionary) -> void:
 		if mine and me.guy and guys.has(me.guy):
 			me.ring += me.guy.pos - mine.pos
 		me.guy = mine
+		me.stale = me.raw   # keys still held from the last player don't count
+		guessing = false
+	steer_ok = d.you[0]
+	steer_moved = d.you[1]
+	if mine and steer_ok:
+		mine.top = d.you[2]
+		mine.grip = d.you[3]
+	if guessing:
+		_check_guess(mine.seen, d.e)
 	if carrier and d.run:
 		carrier.contact = d.run[0]
 		carrier.toughness = d.run[1]
@@ -2316,13 +2364,61 @@ func show_picture(d: Dictionary) -> void:
 		carrier.move = d.run[2]
 		carrier.move_dir = d.run[3]
 
+## The host has our player here, going by what we had pressed at the time. We slide over by the difference, a little at a time.
+func _check_guess(real: Vector2, when: float) -> void:
+	if guess_path.is_empty() or when < guess_path[0][0]:
+		return
+	var had: Vector2 = guess_path[-1][1]
+	for i in range(1, guess_path.size()):
+		if guess_path[i][0] >= when:
+			var a: Array = guess_path[i - 1]
+			var b: Array = guess_path[i]
+			had = a[1].lerp(b[1], clampf((when - a[0]) / maxf(b[0] - a[0], 0.001), 0, 1))
+			break
+	var off := real - had
+	guess_off = off
+	if off.length() > 2.5:
+		_nudge(off)
+
+func _nudge(by: Vector2) -> void:
+	guess_off -= by
+	me.guy.pos += by
+	for p in guess_path:
+		p[1] += by
+
+## Guest: his own player goes the moment he presses a key.
+func _guess(dt: float) -> void:
+	var g := me.guy
+	if me.stale != Vector2.ZERO and me.raw.distance_to(me.stale) >= 0.1:
+		me.stale = Vector2.ZERO
+	var dir := me.raw if me.stale == Vector2.ZERO else Vector2.ZERO
+	guess_idle = 0.0 if dir != Vector2.ZERO else guess_idle + dt
+	if g == null or state != LIVE or not steer_ok or (guess_idle > 0.4 and not steer_moved):
+		guessing = false
+		return
+	if not guessing:
+		if dir == Vector2.ZERO:
+			return
+		guessing = true
+		guess_vel = g.seen_vel
+		guess_path = []
+		guess_off = Vector2.ZERO
+	guess_vel = guess_vel.move_toward(dir.limit_length(1.0) * g.top, g.grip * dt)
+	g.pos += guess_vel * dt
+	_nudge(guess_off * (1 - exp(-7 * dt)))
+	guess_path.append([now_time, g.pos])
+	while guess_path.size() > 90:
+		guess_path.pop_front()
+
 ## Between pictures: keep everyone going the way he was going.
 func _follow_host(dt: float) -> void:
-	picture_age += dt
-	var ahead := minf(picture_age, 0.12)
+	var ahead := clampf(now_time + ahead_by - picture_time, 0, 0.2)
+	_guess(dt)
 	for g in guys:
+		if guessing and g == me.guy:
+			continue
 		var goal := g.seen + g.seen_vel * ahead
-		g.pos = goal if g.pos.distance_to(goal) > 5 else g.pos.lerp(goal, 1 - exp(-22 * dt))
+		g.pos = goal if g.pos.distance_to(goal) > 5 else g.pos.lerp(goal, 1 - exp(-(22.0 if g != me.guy else 12.0) * dt))
 	word_time = maxf(0, word_time - dt)
 	if state != LIVE:
 		if state == DEAD and carrier == null and taker == null:
@@ -2335,9 +2431,9 @@ func _follow_host(dt: float) -> void:
 			carrier.trail.append(carrier.pos)
 			if carrier.trail.size() > 6:
 				carrier.trail.pop_front()
-	clock += dt
+	clock = clock_seen + ahead
 	if in_air:
-		air_time += dt
+		air_time = air_seen + ahead
 		ball = throw_from.lerp(land, minf(1, air_time / air_total))
 	elif kick != "" and stage == FLIGHT:
 		ball = _flight((clock - kick_time) / hang)
