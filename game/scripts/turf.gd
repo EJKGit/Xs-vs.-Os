@@ -32,6 +32,11 @@ static func lettering(on: CanvasItem, words: String, middle: Vector2, wide: floa
 ## The logo at midfield, faded into the grass so the players stand out on it. It faces the crowd along
 ## the sideline, so it lies on its side from up here.
 static func emblem(on: CanvasItem, b: Dictionary, at: Vector2, r: float, turned := false) -> void:
+	var edge := r * 1.04
+	var look := Badge.picture("field %s %s %s" % [b.logo, b.color.to_html(), turned], edge, func(c: CanvasItem, mid: Vector2, _r: float): _emblem(c, b, mid, r, turned))
+	on.draw_texture_rect(look, Rect2(at - Vector2(edge, edge), Vector2(edge, edge) * 2), false)
+
+static func _emblem(on: CanvasItem, b: Dictionary, at: Vector2, r: float, turned: bool) -> void:
 	var base: Color = GRASS[0].lerp(b.color, 0.75)
 	on.draw_circle(at, r, base)
 	on.draw_arc(at, r, 0, TAU, 64, base.lerp(Color.WHITE, 0.4), r * 0.055, true)

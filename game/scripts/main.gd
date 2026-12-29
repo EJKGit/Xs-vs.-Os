@@ -145,6 +145,9 @@ func _ready() -> void:
 				e.physical_keycode = k
 				InputMap.action_add_event(a, e)
 	Badge.start()
+	Badge.studio = Node.new()
+	Badge.pictures = {}
+	add_child(Badge.studio)
 	_build_ui()
 	pause = PauseScreen.new()
 	pause.asked.connect(func(on: bool): if online(): link.send({"t": "pause", "on": on}))

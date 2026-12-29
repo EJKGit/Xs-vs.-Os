@@ -38,8 +38,45 @@ static func check(b) -> Dictionary:
 static func my_name() -> String:
 	return mine.get("name", "You")
 
+# A logo is many small shapes, far too many to draw again 60 times a second. So each one is drawn once
+# onto a picture of its own, and the game shows the picture.
+
+const MOST := 60             ## pictures kept
+static var studio: Node      ## where the pictures are made
+static var pictures := {}
+
+## A square picture 2r wide, drawn once by paint(canvas, middle, r).
+static func picture(key: String, r: float, paint: Callable) -> Texture2D:
+	return sheet("%s %d" % [key, roundi(r)], Vector2(r, r) * 2, func(on: CanvasItem): paint.call(on, Vector2(r, r), r))
+
+static func sheet(key: String, wide: Vector2, paint: Callable) -> Texture2D:
+	if pictures.has(key):
+		return pictures[key].get_texture()
+	if pictures.size() >= MOST:
+		var oldest: String = pictures.keys()[0]
+		pictures[oldest].queue_free()
+		pictures.erase(oldest)
+	var sharp := 2.0         # drawn at twice the size, so it stays crisp on a big screen
+	var room := SubViewport.new()
+	room.size = Vector2i((wide * sharp).ceil())
+	room.transparent_bg = true
+	room.disable_3d = true
+	room.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var easel := Node2D.new()
+	easel.scale = Vector2(sharp, sharp)
+	easel.draw.connect(paint.bind(easel))
+	room.add_child(easel)
+	pictures[key] = room
+	studio.add_child.call_deferred(room)
+	return room.get_texture()
+
 ## The logo on a disc in the team's color.
 static func disc(on: CanvasItem, b: Dictionary, at: Vector2, r: float) -> void:
+	var edge := r + 1
+	on.draw_texture_rect(picture("disc %s %s" % [b.logo, b.color.to_html()], edge, func(c: CanvasItem, mid: Vector2, _r: float): _disc(c, b, mid, r)),
+		Rect2(at - Vector2(edge, edge), Vector2(edge, edge) * 2), false)
+
+static func _disc(on: CanvasItem, b: Dictionary, at: Vector2, r: float) -> void:
 	var c: Color = b.color
 	on.draw_circle(at, r, Color.WHITE, true, -1.0, true)
 	on.draw_circle(at, r * 0.93, c.darkened(0.45), true, -1.0, true)

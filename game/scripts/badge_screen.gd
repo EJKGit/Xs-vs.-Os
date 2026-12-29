@@ -46,7 +46,7 @@ func _changed() -> void:
 	go.disabled = badge.name == ""
 	queue_redraw()
 
-func _logo_at(i: int) -> Vector2:
+static func _logo_at(i: int) -> Vector2:
 	return PICKS + Vector2(26 + (i % 13) * STEP, 26 + (i / 13) * 48)
 
 func _color_at(i: int) -> Vector2:
@@ -64,6 +64,12 @@ func _gui_input(e: InputEvent) -> void:
 			badge.color = Badge.COLORS[i]
 	_changed()
 
+static func _all_logos(on: CanvasItem) -> void:
+	for i in Badge.LOGOS.size():
+		var at := _logo_at(i) - PICKS
+		on.draw_circle(at, 22.5, Color("#22352d"))
+		Badge.logo(on, Badge.LOGOS[i], at, 15.5, Color(0.78, 0.84, 0.8), Color("#22352d"))
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), TitleScreen.BOARD)
 	# Your home field.
@@ -77,12 +83,12 @@ func _draw() -> void:
 		draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color(1, 1, 1, 0.8 if i == 0 else 0.35), 5 if i == 0 else 2)
 	Turf.emblem(self, badge, r.position + Vector2(r.size.x / 2, 280), 84)
 	draw_rect(r, Color(1, 1, 1, 0.5), false, 3)
-	for i in Badge.LOGOS.size():
-		var on: bool = Badge.LOGOS[i] == badge.logo
-		draw_circle(_logo_at(i), 22.5, badge.color if on else Color("#22352d"))
-		if on:
-			draw_arc(_logo_at(i), 23.5, 0, TAU, 40, GOLD, 3.5, true)
-		Badge.logo(self, Badge.LOGOS[i], _logo_at(i), 15.5, Color.WHITE if on else Color(0.78, 0.84, 0.8), badge.color if on else Color("#22352d"))
+	var area := Vector2(13 * STEP, 8 * 48 + 4)
+	draw_texture_rect(Badge.sheet("all", area, _all_logos), Rect2(PICKS, area), false)
+	var at := _logo_at(Badge.LOGOS.find(badge.logo))
+	draw_circle(at, 22.5, badge.color)
+	draw_arc(at, 23.5, 0, TAU, 40, GOLD, 3.5, true)
+	Badge.logo(self, badge.logo, at, 15.5, Color.WHITE, badge.color)
 	for i in Badge.COLORS.size():
 		draw_circle(_color_at(i), 19, Badge.COLORS[i])
 		if badge.color == Badge.COLORS[i]:
